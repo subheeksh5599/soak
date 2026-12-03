@@ -108,7 +108,13 @@ The pilot data answers "what was planned" and "what did the sensor read", in two
 
 ## What it does for each reader
 
-**For the farmer.** One sentence per planned watering, in their language, with the field name, the date, the volume and the two sensor readings that decided it. When a watering left no sign, the sentence names what to check: whether it happened, the valve, or the sensor. When a field has at least two waterings that reached the roots, the sentence for a larger watering that did nothing says how much has usually been enough on that field (the median of those that worked).
+**For the farmer.** One sentence per planned watering, in their language, with the field name, the date, the volume and the two sensor readings that decided it. When a watering left no sign, the sentence names what to check: whether it happened, the valve, or the sensor. When a field has at least two waterings that reached the roots, the sentence for a larger watering that left no sign says how much has usually been enough on that field (the median of those that worked).
+
+**Next season, for the farmer.** Each field's season card ends with a short plan in their language. Example for field O1.2, 2023:
+
+> Next season, plan about 13 409 m³ for this field instead of 17 565 m³: that is what the crop needed after rain. 2 planned waterings left no sign in the soil; check the valve, the pipe, the log or the sensor on 2023-06-06 and 2023-07-12. 2 planned waterings were not needed because the soil was already wet: skip watering when the soil sensor reads at or below 10 cbar.
+
+The water figure is the plan's own crop need, the dates are the real no-sign waterings, and the cbar value is the wet threshold in force. Nothing in it is invented by a model.
 
 **For the agronomist.** A fix list: fields with repeated "no sign in the soil" waterings in a season, sensors pinned at their limit, sensors stuck on one value for days, out-of-range readings, and days the root zone got clearly wetter with no logged watering and no rain. A season card per field and year with allocated water, crop need, yield per stremma, harvest per m³ and rank among fields with the same crop that year.
 
@@ -214,6 +220,7 @@ Pilot data crosses into Soak only through the Connector endpoints, each with its
 | `GET /api/fields` | Every field with sensor flag, waterings, judged count, years |
 | `GET /api/field/{id}?lang=&year=` | Verdicts with sentences, season rows, daily series, checks, unlogged wetting days |
 | `GET /api/watering/{id}?lang=` | One watering: evidence window, template sentence, model sentence or why it was rejected |
+| `GET /api/field/{id}/advice?year=&lang=` | Next-season plan for one field-season: water to plan against crop need, no-sign dates to check, waterings the wet soil made unnecessary |
 | `GET /api/seasons` | Season cards with the water budget |
 | `POST /api/ask` | `{question, lang, field}` answered from question-shaped computed facts, number-checked |
 
@@ -223,9 +230,9 @@ At `/dashboard/`, with a language switch in the header (Ελληνικά, Sloven
 
 | Page | What is on it |
 |---|---|
-| Overview | Waterings logged and judged, verdict counts, the season water budget, hourly re-check progress, fields where waterings most often left no trace, the fix list |
+| Overview | Waterings logged and judged, verdict counts, why the rest were not judged, the season water budget, hourly re-check progress, fields where waterings most often left no trace, the fix list |
 | Fields & waterings | Searchable field list, soil tension chart per season, every watering with its verdict, before / lowest after / fell by, and the sentence |
-| Season card | Water against harvest field by field: allocated, crop needed, over need, yield per stremma, rank in crop |
+| Season card | Water against harvest field by field: allocated, crop needed, over need, yield per stremma, rank in crop. On a field's page, the season card ends with the Next season plan |
 | Ask | Free questions with example prompts, answered only from computed facts. Field names link to the field page; the chat survives page changes and reloads |
 | Data & checks | Fetch report per dataset, raw records, the rules Soak uses, data checks, model status |
 
@@ -240,7 +247,7 @@ The dashboard UI is built from shadcn components. Their MIT licence is in `dashb
 | Reached the roots | 690 |
 | Not needed | 457 |
 | No sign in the soil | 1,112 |
-| Not judged | 5,001 |
+| Not judged | 5,001: 714 on fields without a soil sensor, 3,785 with no readings around the watering, 502 with the sensor at its limit |
 | Water judged | 2,364,849 m³, of which 1,354,452 m³ was in waterings judged no sign or not needed |
 | Rain cited | 1,419 from the field gauge, 840 from Open-Meteo, 0 with no rain data |
 | Hourly re-check | changed 602 of 2,818 daily verdicts |
@@ -255,7 +262,7 @@ The dashboard UI is built from shadcn components. Their MIT licence is in `dashb
 - **The thresholds are assumptions.** 10 cbar for wet, a 3 cbar and 20% fall for "reached", 199 cbar for the sensor ceiling and 5 mm of rain are common rules of thumb for Watermark sensors, not values calibrated on these fields. All of them are environment variables (`SOAK_WET_CBAR`, `SOAK_DROP_CBAR`, `SOAK_DROP_FRAC`, `SOAK_MAX_CBAR`, `SOAK_RAIN_MM`, ...) and the active values are shown on the Data & checks page.
 - **One sensor per field.** Tension at one spot stands in for the whole field.
 - **The budget trusts the plan's own inputs.** ETc, effective rain, efficiency and area come from the irrigation records. Soak does the arithmetic; it does not check those inputs.
-- **Tests cover the rules, not the live pilot.** 121 unit tests check the verdict rules, the hourly re-check, the season budget, the number checker and rain sources on hand-built inputs. They do not prove the thresholds suit these fields.
+- **Tests cover the rules, not the live pilot.** 162 unit tests check the verdict rules, configurable thresholds, the hourly re-check, the season budget, the next-season plan, the number checker and rain sources on hand-built inputs. They do not prove the thresholds suit these fields.
 
 ## Security
 
@@ -284,7 +291,7 @@ app/
 dashboard/       React source for /dashboard/ (builds into app/static/dashboard)
 landing/         art for the landing page
 chart/soak/      Helm chart for the DS2 Marketplace
-tests/           121 unit tests (pytest)
+tests/           162 unit tests (pytest), run by GitHub Actions with helm lint, the dashboard build and the Docker build
 Dockerfile       linux/amd64 image, non-root
 ```
 
@@ -333,7 +340,7 @@ Environment variables (from `app/config.py`). Endpoints and tokens come from the
 
 ```bash
 .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/python -m pytest -q     # 121 passed
+.venv/bin/python -m pytest -q     # 162 passed
 ```
 
 ## Deploy with Helm
