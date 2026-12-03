@@ -32,7 +32,16 @@ export interface SourceReport {
   sample?: Record<string, unknown>[]
 }
 
+export interface Refine {
+  status: string
+  done: number
+  total: number
+  changed: number
+  errors: number
+}
+
 export interface Status {
+  refine?: Refine
   status: "idle" | "loading" | "ready" | "error" | "unconfigured"
   error: string
   loaded_at: number | null
@@ -44,6 +53,7 @@ export interface Status {
 
 export interface Evidence {
   depth: string
+  unit?: "cbar"
   before: number | null
   peak: number | null
   rise: number | null
@@ -66,6 +76,8 @@ export interface Verdict {
   rain_mm: number | null
   ref: string
   suggestion_m3: number | null
+  resolution?: "daily" | "hourly"
+  field_label?: string
   label?: string
   sentence?: string
 }
@@ -86,11 +98,26 @@ export interface Season {
   peer_rank?: number
   peer_count?: number
   peer_median_kg_per_m3?: number
+  label?: string
+  budget?: {
+    status: string
+    reason: string | null
+    etc_mm: number | null
+    eff_rain_mm: number | null
+    rain_mm: number | null
+    efficiency: number | null
+    allocated_m3: number | null
+    need_m3: number | null
+    over_pct: number | null
+    area_flag: boolean
+  } | null
 }
 
 export interface FixItem {
   field: string
-  kind: "repeated_no_trace" | "stuck" | "out_of_range" | "gap" | "unlogged_water"
+  kind: "repeated_no_trace" | "stuck" | "out_of_range" | "gap" | "unlogged_water" | "at_limit"
+  label?: string
+  share?: number
   year?: number
   count?: number
   m3?: number
@@ -112,7 +139,9 @@ export interface Overview {
   m3_wasted: number | null
   m3_judged: number | null
   counts: Record<VerdictKey, number>
-  worst: { field: string; year: number; no_trace: number; m3_wasted: number | null } | null
+  worst: { field: string; label?: string; year: number; no_trace: number; m3_wasted: number | null } | null
+  budget?: { seasons: number; over_10: number; allocated_m3: number; need_m3: number }
+  refine?: Refine
   readings: number
   sensor_fields: number
   duplicates: number
@@ -120,6 +149,9 @@ export interface Overview {
 
 export interface FieldRow {
   field: string
+  label: string
+  crop: string | null
+  has_sensor: boolean
   waterings: number
   judged: number
   wasted_m3: number
@@ -131,14 +163,18 @@ export interface FieldRow {
 
 export interface FieldDetail {
   field: string
+  label: string
+  crop: string | null
+  crop_local: string | null
   verdicts: Verdict[]
   seasons: Season[]
-  series: { depths: Record<string, [string, number][]>; rain: [string, number][]; points: Record<string, { full: number; refill: number }> }
+  series: { depths: Record<string, [string, number][]>; rain: [string, number][]; points: Record<string, Record<string, number>>; unit?: "cbar" }
   checks: FixItem[]
   unlogged: { field: string; date: string; rise: number; depth: string }[]
 }
 
 export interface WateringDetail extends Verdict {
+  crop?: string | null
   words: { text: string; source: "model" | "template"; template?: string; rejected?: string; unsupported_numbers?: number[] }
   template: string
   window?: Record<string, [string, number][]>

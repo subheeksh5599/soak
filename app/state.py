@@ -36,6 +36,7 @@ class State:
         self.overview: dict = {}
         self.refine = {"status": "idle", "done": 0, "total": 0, "changed": 0, "errors": 0}
         self.irrigation_raw: list = []
+        self.labels: dict[str, dict] = {}
         self._readings: list = []
 
     # ------------------------------------------------------------ loading
@@ -66,6 +67,12 @@ class State:
                 self.error = "; ".join(f"{k}: {self.reports[k]['error']}" for k in failed)
                 return
             self.irrigation_raw = rows.get("irrigation", [])
+            self.labels = {}
+            for x in self.irrigation_raw + rows.get("yields", []):
+                fid = x.get("fieldId")
+                if fid and fid not in self.labels:
+                    self.labels[str(fid)] = {"label": x.get("fieldUuid") or str(fid), "crop": x.get("normalizedCrop"),
+                                             "crop_local": x.get("crop"), "project": x.get("dbProject")}
             ws = normalize.waterings(rows.get("irrigation", []), fmap.get("irrigation"))
             ys = normalize.yields(rows.get("yields", []), fmap.get("yields"))
             rd = normalize.sensor_readings(rows.get("sensors", []), fmap.get("sensors"))
@@ -90,7 +97,8 @@ class State:
         import httpx
 
         src = self.s.sensors
-        todo = [v for v in self.verdicts if v.evidence and v.evidence[0].get("unit") == "cbar"]
+        todo = [v for v in self.verdicts if v.evidence and v.evidence[0].get("unit") == "cbar"
+                and v.evidence[0].get("before") is not None]
         self.refine = {"status": "running", "done": 0, "total": len(todo), "changed": 0, "errors": 0}
         client = httpx.Client(timeout=self.s.timeout_s)
 
@@ -205,15 +213,19 @@ class State:
             if v.verdict == "no_trace":
                 a["no_trace"] += 1
         for f, fd in self.fields.items():
-            if fd.soil:
+            if fd.soil or fd.tension is not None:
                 agg[f]  # fields with sensors but no logged watering still show up
         out = []
         for f, a in agg.items():
             fd = self.fields.get(f)
-            out.append({"field": f, "waterings": a["waterings"], "judged": a["judged"],
+            lab = self.labels.get(f, {})
+            out.append({"field": f, "label": lab.get("label", f), "crop": lab.get("crop"),
+                        "has_sensor": bool(fd and (fd.soil or fd.tension is not None)),
+                        "waterings": a["waterings"], "judged": a["judged"],
                         "wasted_m3": round(a["wasted_m3"]), "no_trace": a["no_trace"],
                         "years": sorted(a["years"]),
-                        "depths": [engine.depth_label(d) for d in fd.depths()] if fd else [],
+                        "depths": ([engine.depth_label(d) for d in fd.depths()] or
+                                   (["root zone (cbar)"] if fd.tension is not None else [])) if fd else [],
                         "has_rain": bool(fd and fd.rain is not None and len(fd.rain))})
         out.sort(key=lambda x: (-x["judged"], x["field"]))
         return out
@@ -224,17 +236,21 @@ class State:
         if not fd:
             return {"depths": {}, "rain": [], "points": {}}
         out = {"depths": {}, "rain": [], "points": {}}
-        for d in fd.depths():
-            s = fd.soil[d]
+        series = [(engine.depth_label(d), fd.soil[d], d) for d in fd.depths()]
+        if fd.tension is not None:
+            series.append(("tension", fd.tension, None))
+            out["unit"] = "cbar"
+            out["points"]["tension"] = {"wet": self.rules.wet_cbar, "dry": self.rules.dry_cbar}
+        for label, s, key in series:
             daily = defaultdict(list)
             for t, v in zip(s.t, s.v):
                 lt = t.astimezone(engine.ATHENS)
                 if year and lt.year != year:
                     continue
                 daily[lt.date().isoformat()].append(v)
-            out["depths"][engine.depth_label(d)] = [
-                [k, round(sum(v) / len(v), 2)] for k, v in sorted(daily.items())]
-            out["points"][engine.depth_label(d)] = {k: round(v, 1) for k, v in fd.points[d].items()}
+            out["depths"][label] = [[k, round(sum(v) / len(v), 2)] for k, v in sorted(daily.items())]
+            if key is not None:
+                out["points"][label] = {k: round(v, 1) for k, v in fd.points[key].items()}
         if fd.rain is not None:
             daily = defaultdict(float)
             for t, v in zip(fd.rain.t, fd.rain.v):
@@ -251,6 +267,8 @@ class State:
             return None
         fd = self.fields.get(v.field)
         detail = v.public()
+        detail["field_label"] = self.labels.get(v.field, {}).get("label", v.field)
+        detail["crop"] = self.labels.get(v.field, {}).get("crop")
         if fd:
             t0 = datetime.fromisoformat(v.ts)
             a, b = t0 - timedelta(days=2), t0 + timedelta(days=3)
@@ -258,6 +276,9 @@ class State:
                 engine.depth_label(d): [[t.astimezone(engine.ATHENS).isoformat(timespec="minutes"), x]
                                         for t, x in zip(*fd.soil[d].window(a, b))]
                 for d in fd.depths()}
+            if fd.tension is not None:
+                detail["window"]["tension"] = [[t.astimezone(engine.ATHENS).isoformat(timespec="minutes"), x]
+                                               for t, x in zip(*fd.tension.window(a, b))]
             if fd.rain is not None:
                 detail["window_rain"] = [[t.astimezone(engine.ATHENS).isoformat(timespec="minutes"), x]
                                          for t, x in zip(*fd.rain.window(a, b)) if x > 0]

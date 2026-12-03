@@ -78,11 +78,49 @@ T = {
 }
 
 
+
+# Soil water tension (Watermark, cbar): lower = wetter. Used by the Greek pilot sensors.
+TT = {
+    "en": {
+        "tension_fell": "{F} {f}, {date}: the planned watering{vol} reached the roots. Soil tension fell from {before} to {peak} cbar (lower means wetter).",
+        "already_wet": "{F} {f}, {date}: the planned watering{vol} was not needed. The soil was already wet: {before} cbar, at or below {full}.",
+        "rain": "{F} {f}, {date}: the planned watering{vol} was not needed. {rain} mm of rain fell around that day.",
+        "no_drop": "{F} {f}, {date}: the planned watering{vol} left no sign in the soil. Tension stayed at {before} to {peak} cbar. Check whether it happened, the valve, or the sensor.",
+        "sensor_at_limit": "{F} {f}, {date}: can't judge this watering{vol}. The soil sensor was stuck at its limit ({before} cbar), so it may have lost contact with the soil.",
+        "none": "{F} {f}, {date}: no soil readings around this watering{vol}, so it can't be judged.",
+    },
+    "el": {
+        "tension_fell": "{F} {f}, {date}: το προγραμματισμένο πότισμα{vol} έφτασε στις ρίζες. Η τάση του εδάφους έπεσε από {before} σε {peak} cbar (χαμηλότερη σημαίνει πιο υγρό).",
+        "already_wet": "{F} {f}, {date}: το προγραμματισμένο πότισμα{vol} δεν χρειαζόταν. Το έδαφος ήταν ήδη υγρό: {before} cbar, κάτω από {full}.",
+        "rain": "{F} {f}, {date}: το προγραμματισμένο πότισμα{vol} δεν χρειαζόταν. Έπεσαν {rain} mm βροχής γύρω από εκείνη τη μέρα.",
+        "no_drop": "{F} {f}, {date}: το προγραμματισμένο πότισμα{vol} δεν άφησε ίχνος στο έδαφος. Η τάση έμεινε από {before} έως {peak} cbar. Ελέγξτε αν έγινε, τη βάνα ή τον αισθητήρα.",
+        "sensor_at_limit": "{F} {f}, {date}: το πότισμα{vol} δεν μπορεί να κριθεί. Ο αισθητήρας ήταν κολλημένος στο όριό του ({before} cbar), ίσως έχασε επαφή με το έδαφος.",
+        "none": "{F} {f}, {date}: δεν υπάρχουν μετρήσεις εδάφους γύρω από αυτό το πότισμα{vol}, οπότε δεν μπορεί να κριθεί.",
+    },
+    "sl": {
+        "tension_fell": "{F} {f}, {date}: načrtovano zalivanje{vol} je doseglo korenine. Napetost tal je padla s {before} na {peak} cbar (nižje pomeni bolj vlažno).",
+        "already_wet": "{F} {f}, {date}: načrtovano zalivanje{vol} ni bilo potrebno. Tla so bila že vlažna: {before} cbar, pod {full}.",
+        "rain": "{F} {f}, {date}: načrtovano zalivanje{vol} ni bilo potrebno. Okoli tistega dne je padlo {rain} mm dežja.",
+        "no_drop": "{F} {f}, {date}: načrtovano zalivanje{vol} v tleh ni pustilo sledi. Napetost je ostala med {before} in {peak} cbar. Preverite, ali je bilo izvedeno, ventil ali senzor.",
+        "sensor_at_limit": "{F} {f}, {date}: zalivanja{vol} ni mogoče presoditi. Senzor je obstal na svoji meji ({before} cbar), morda je izgubil stik s tlemi.",
+        "none": "{F} {f}, {date}: okoli tega zalivanja{vol} ni meritev tal, zato ga ni mogoče presoditi.",
+    },
+    "ro": {
+        "tension_fell": "{F} {f}, {date}: udarea planificată{vol} a ajuns la rădăcini. Tensiunea solului a scăzut de la {before} la {peak} cbar (mai mic înseamnă mai umed).",
+        "already_wet": "{F} {f}, {date}: udarea planificată{vol} nu era necesară. Solul era deja umed: {before} cbar, sub {full}.",
+        "rain": "{F} {f}, {date}: udarea planificată{vol} nu era necesară. În jurul acelei zile au căzut {rain} mm de ploaie.",
+        "no_drop": "{F} {f}, {date}: udarea planificată{vol} nu a lăsat nicio urmă în sol. Tensiunea a rămas între {before} și {peak} cbar. Verificați dacă a avut loc, robinetul sau senzorul.",
+        "sensor_at_limit": "{F} {f}, {date}: udarea{vol} nu poate fi evaluată. Senzorul era blocat la limita sa ({before} cbar), poate și-a pierdut contactul cu solul.",
+        "none": "{F} {f}, {date}: nu există măsurători ale solului în jurul acestei udări{vol}, deci nu poate fi evaluată.",
+    },
+}
+
+
 def fmt(x) -> str:
     if x is None:
         return "?"
     x = float(x)
-    return f"{x:.0f}" if abs(x - round(x)) < 1e-9 else f"{x:.1f}"
+    return f"{x:.0f}" if abs(x - round(x)) < 1e-9 or abs(x) >= 100 else f"{x:.1f}"
 
 
 def _facts(v: dict) -> dict:
@@ -90,7 +128,7 @@ def _facts(v: dict) -> dict:
     root = next((e for e in ev if e["depth"] == v.get("root_depth")), ev[-1] if ev else {})
     deep = ev[-1] if ev else {}
     return {
-        "f": v["field"], "date": v["date"], "m3": v.get("m3"),
+        "f": v.get("field_label") or v["field"], "date": v["date"], "m3": v.get("m3"),
         "depth": root.get("depth", "?"), "before": root.get("before"), "peak": root.get("peak"),
         "full": root.get("full"), "deep_peak": deep.get("peak"), "deep_full": deep.get("full"),
         "rain": v.get("rain_mm"), "s": v.get("suggestion_m3"),
@@ -99,6 +137,9 @@ def _facts(v: dict) -> dict:
 
 def template(v: dict, lang: str) -> str:
     lang = lang if lang in T else "en"
+    ev = v.get("evidence") or []
+    if ev and ev[0].get("unit") == "cbar" or v.get("reason") in ("sensor_at_limit",):
+        return _tension(v, lang)
     t = T[lang]
     key = "rain" if (v["verdict"] == "not_needed" and v.get("reason") == "rain") else \
         ("already_full" if v["verdict"] == "not_needed" else v["verdict"])
@@ -110,6 +151,20 @@ def template(v: dict, lang: str) -> str:
         deep_peak=fmt(f["deep_peak"]), deep_full=fmt(f["deep_full"]), rain=fmt(f["rain"]))
     s, m3 = f["s"], f["m3"]
     if s and m3 and v["verdict"] in ("not_needed", "too_deep", "no_trace") and m3 > s * 1.15:
+        text += t["suggest"].format(s=fmt(s))
+    return text
+
+
+def _tension(v: dict, lang: str) -> str:
+    tt, t = TT[lang], T[lang]
+    f = _facts(v)
+    reason = v.get("reason") or ""
+    key = reason if reason in tt else ("none" if v["verdict"] == "no_sensor" else "no_drop")
+    vol = t["vol"].format(m3=fmt(f["m3"])) if f["m3"] else ""
+    text = tt[key].format(F=FIELD_WORD[lang], f=f["f"], date=f["date"], vol=vol, before=fmt(f["before"]),
+                          peak=fmt(f["peak"]), full=fmt(f["full"]), rain=fmt(f["rain"]))
+    s, m3 = f["s"], f["m3"]
+    if s and m3 and v["verdict"] in ("not_needed", "no_trace") and m3 > s * 1.15:
         text += t["suggest"].format(s=fmt(s))
     return text
 
@@ -166,7 +221,8 @@ def numbers_ok(text: str, facts) -> tuple[bool, list[float]]:
 SYSTEM = (
     "You write for farmers and agronomists. Rewrite the given sentence in {lang} so it sounds "
     "natural and plain. Keep the meaning exactly. Use only numbers that appear in the facts. "
-    "Rain in the facts already fell; never call it a forecast. A farm field is 'Χωράφι' in Greek, "
+    "Rain in the facts already fell; never call it a forecast. Soil tension in cbar: lower means "
+    "wetter. The watering dates come from the irrigation plan. A farm field is 'Χωράφι' in Greek, "
     "'njiva' in Slovenian, 'parcelă' in Romanian. One or two short sentences. No markdown."
 )
 

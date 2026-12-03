@@ -38,7 +38,7 @@ export function NotReady() {
 export function fixText(f: FixItem): string {
   switch (f.kind) {
     case "repeated_no_trace":
-      return `${f.count} waterings in ${f.year} left no trace in the soil (${fmt(f.m3)} m³). Check the valve, the pipe or the log.`
+      return `${f.count} planned waterings in ${f.year} left no sign in the soil (${fmt(f.m3)} m³). Check whether they happened, the valve, or the sensor.`
     case "stuck":
       return `Soil sensor at ${f.depth} stuck at ${f.value}% for ${fmt(f.hours)} h (from ${f.from?.slice(0, 10)}).`
     case "out_of_range":
@@ -47,6 +47,8 @@ export function fixText(f: FixItem): string {
       return `${f.count} days the soil got wetter with no logged watering and no rain. Possibly unlogged water.`
     case "gap":
       return `${fmt(f.hours)} h without readings at ${f.depth}.`
+    case "at_limit":
+      return `Soil sensor pinned at its 200 cbar limit on ${f.count} days (${f.share}% of its readings). It may have lost contact with the soil.`
   }
 }
 
@@ -62,22 +64,42 @@ export function OverviewPage() {
         <CardContent className="py-6">
           <p className="text-sm opacity-70">Greek precision-agriculture pilot · {o.years ? `${o.years[0]}–${o.years[1]}` : ""}</p>
           <p className="mt-2 text-2xl leading-snug font-semibold md:text-3xl">
-            Of the <span className="num">{fmt(o.waterings_judged)}</span> waterings Soak could check on{" "}
-            <span className="num">{fmt(o.fields_judged)}</span> fields,{" "}
-            <span className="num text-green-300">{fmt(o.m3_wasted)} m³</span> did nothing measurable.
+            Of <span className="num">{fmt(o.waterings_judged)}</span> planned waterings Soak could check against the soil on{" "}
+            <span className="num">{fmt(o.fields_judged)}</span> fields, only{" "}
+            <span className="num text-green-300">{fmt(o.counts.reached_roots)}</span> showed up at the roots.
           </p>
           <p className="mt-2 text-sm opacity-70">
-            {fmt(o.wasted_count)} waterings were not needed or left no trace in the soil. {fmt(o.waterings_logged - o.waterings_judged)} logged
-            waterings had no soil readings around them, so Soak didn't judge them.
+            {fmt(o.counts.not_needed)} weren't needed (soil already wet or rain). {fmt(o.counts.no_trace)} left no sign in the soil, holding{" "}
+            {fmt(o.m3_wasted)} m³ between them. {fmt(o.waterings_logged - o.waterings_judged)} had no usable soil readings, so Soak didn't judge them.
           </p>
+          {o.refine && o.refine.status === "running" && (
+            <p className="mt-2 text-xs opacity-70">
+              Re-checking against hourly readings: {fmt(o.refine.done)} of {fmt(o.refine.total)} · {fmt(o.refine.changed)} verdicts refined so far
+            </p>
+          )}
         </CardContent>
       </Card>
+
+      {o.budget && o.budget.seasons > 0 && (
+        <Card>
+          <CardHeader>
+            <CardDescription>Season water budget · every complete season, from the irrigation plan itself</CardDescription>
+            <CardTitle className="text-xl leading-snug">
+              <span className="num">{fmt(o.budget.over_10)}</span> of <span className="num">{fmt(o.budget.seasons)}</span> seasons were allocated more than 10% above what the crop needed.
+            </CardTitle>
+            <CardDescription>
+              Crop need = (crop water use − effective rain) ÷ irrigation efficiency. Allocated {fmt(o.budget.allocated_m3)} m³ against a need of{" "}
+              {fmt(o.budget.need_m3)} m³.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      )}
 
       <div className="grid gap-4 md:grid-cols-4">
         {[
           ["Waterings logged", o.waterings_logged],
           ["Waterings judged", o.waterings_judged],
-          ["Fields with soil sensors", o.sensor_fields],
+          ["Fields judged", o.fields_judged],
           ["Sensor readings read", o.readings],
         ].map(([k, v]) => (
           <Card key={k as string}>
@@ -122,13 +144,13 @@ export function OverviewPage() {
                 className="block rounded-lg border p-4 transition hover:bg-accent"
               >
                 <div className="text-xs text-muted-foreground">
-                  Field {o.worst.field} · {o.worst.year}
+                  Field {o.worst.label ?? o.worst.field} · {o.worst.year}
                 </div>
                 <div className="mt-1 text-lg font-semibold">
                   {o.worst.no_trace} waterings left no trace
                 </div>
                 <div className="text-sm text-muted-foreground">
-                  {fmt(o.worst.m3_wasted)} m³ did nothing measurable. Check the valve, the pipe or the log.
+                  {fmt(o.worst.m3_wasted)} m³ planned with no sign in the soil. Check whether they happened, the valve, or the sensor.
                 </div>
               </a>
             ) : (
@@ -151,7 +173,7 @@ export function OverviewPage() {
               href={href({ page: "fields", field: f.field })}
               className="flex items-start gap-3 rounded-md border px-3 py-2 text-sm hover:bg-accent"
             >
-              <span className="mt-0.5 shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs font-medium">Field {f.field}</span>
+              <span className="mt-0.5 shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs font-medium">Field {f.label ?? f.field}</span>
               <span>{fixText(f)}</span>
             </a>
           ))}

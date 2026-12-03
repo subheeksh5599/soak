@@ -14,8 +14,8 @@ export function SeasonsPage() {
   const rows = useMemo(
     () =>
       (seasons ?? [])
-        .filter((s) => s.year === y && (s.m3_total ?? 0) > 0)
-        .sort((a, b) => (b.m3_wasted ?? 0) - (a.m3_wasted ?? 0)),
+        .filter((s) => s.year === y && ((s.m3_total ?? 0) > 0 || s.budget?.allocated_m3))
+        .sort((a, b) => (b.budget?.over_pct ?? -1e9) - (a.budget?.over_pct ?? -1e9)),
     [seasons, y],
   )
   if (status?.status !== "ready" || !seasons) return <NotReady />
@@ -69,7 +69,7 @@ export function SeasonsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Season {y}</CardTitle>
-          <CardDescription>Sorted by water that did nothing measurable</CardDescription>
+          <CardDescription>Sorted by how far the allocation went over the crop's need (the plan's own ETc, effective rain and efficiency)</CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
@@ -79,7 +79,9 @@ export function SeasonsPage() {
                 <th>Crop</th>
                 <th className="text-right">Waterings</th>
                 <th className="text-right">Water m³</th>
-                <th className="text-right">Did nothing m³</th>
+                <th className="text-right">Crop needed m³</th>
+                <th className="text-right">Over need</th>
+                <th className="text-right">No sign / not needed m³</th>
                 <th className="text-right">m³ / stremma</th>
                 <th className="text-right">kg / stremma</th>
                 <th className="text-right">kg / m³</th>
@@ -91,13 +93,17 @@ export function SeasonsPage() {
                 <tr key={r.field} className="border-b last:border-0 hover:bg-accent">
                   <td className="py-1.5">
                     <a className="underline-offset-2 hover:underline" href={href({ page: "fields", field: r.field })}>
-                      {r.field}
+                      {r.label ?? r.field}
                     </a>
                   </td>
                   <td>{r.crop || "—"}</td>
                   <td className="text-right">{r.waterings}</td>
                   <td className="text-right">{fmt(r.m3_total)}</td>
-                  <td className="text-right font-medium">{fmt(r.m3_wasted)}</td>
+                  <td className="text-right">{fmt(r.budget?.need_m3)}</td>
+                  <td className={"text-right font-medium " + ((r.budget?.over_pct ?? 0) > 10 ? "text-red-600" : "")}>
+                    {r.budget?.over_pct == null ? "—" : `${r.budget.over_pct > 0 ? "+" : ""}${fmt(r.budget.over_pct)}%`}
+                  </td>
+                  <td className="text-right">{fmt(r.m3_wasted)}</td>
                   <td className="text-right">{fmt(r.m3_per_stremma, 1)}</td>
                   <td className="text-right">{fmt(r.yield_per_stremma_kg)}</td>
                   <td className="text-right">{fmt(r.kg_per_m3, 2)}</td>

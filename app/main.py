@@ -83,8 +83,20 @@ def raw(dataset: str):
 @app.get("/api/overview")
 def overview(lang: str | None = None):
     _need_ready()
-    return {"overview": state.overview, "labels": {k: v[_lang(lang)] for k, v in words.LABEL.items()},
-            "fix": state.fix[:12], "duplicates": state.dups[:20]}
+    ov = dict(state.overview)
+    if ov.get("worst"):
+        ov["worst"] = dict(ov["worst"], label=state.labels.get(ov["worst"]["field"], {}).get("label"))
+    fix = [dict(f, label=state.labels.get(f["field"], {}).get("label", f["field"])) for f in state.fix[:12]]
+    buds = [s["budget"] for s in state.seasons if s.get("budget") and s["budget"].get("over_pct") is not None]
+    ov["budget"] = {
+        "seasons": len(buds),
+        "over_10": sum(1 for b in buds if b["over_pct"] > 10),
+        "allocated_m3": round(sum(b["allocated_m3"] for b in buds)),
+        "need_m3": round(sum(b["need_m3"] for b in buds)),
+    }
+    ov["refine"] = state.refine
+    return {"overview": ov, "labels": {k: v[_lang(lang)] for k, v in words.LABEL.items()},
+            "fix": fix, "duplicates": state.dups[:20]}
 
 
 @app.get("/api/fields")
@@ -98,11 +110,16 @@ def field(field_id: str, lang: str | None = None, year: int | None = None):
     _need_ready()
     lg = _lang(lang)
     vs = [v.public() for v in state.verdicts if v.field == field_id and (not year or v.year == year)]
+    lab = state.labels.get(field_id, {})
     for v in vs:
+        v["field_label"] = lab.get("label", field_id)
         v["label"] = words.LABEL[v["verdict"]][lg]
         v["sentence"] = words.template(v, lg)
     return {
         "field": field_id,
+        "label": lab.get("label", field_id),
+        "crop": lab.get("crop"),
+        "crop_local": lab.get("crop_local"),
         "verdicts": vs,
         "seasons": [s for s in state.seasons if s["field"] == field_id],
         "series": state.series(field_id, year),
@@ -120,7 +137,7 @@ def watering(vid: str, lang: str | None = None):
     lg = _lang(lang)
     d["label"] = words.LABEL[d["verdict"]][lg]
     d["words"] = writer.sentence({k: d[k] for k in (
-        "id", "field", "date", "time", "m3", "verdict", "reason", "root_depth", "evidence",
+        "id", "field", "field_label", "date", "time", "m3", "verdict", "reason", "root_depth", "evidence",
         "rain_mm", "suggestion_m3")}, lg)
     d["template"] = words.template(d, lg)
     return d
@@ -129,7 +146,7 @@ def watering(vid: str, lang: str | None = None):
 @app.get("/api/seasons")
 def seasons():
     _need_ready()
-    return state.seasons
+    return [dict(s, label=state.labels.get(s["field"], {}).get("label", s["field"])) for s in state.seasons]
 
 
 class Ask(BaseModel):

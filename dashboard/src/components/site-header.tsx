@@ -31,7 +31,7 @@ export function SiteHeader({ page }: { page: string }) {
             }
           />
           {st === "ready"
-            ? `Live via DS2 Connector · ${rows.toLocaleString("en-US")} records`
+            ? `Live via DS2 Connector · ${rows.toLocaleString("en-US")} records${status?.refine?.status === "running" ? ` · hourly re-check ${Math.round((status.refine.done / Math.max(1, status.refine.total)) * 100)}%` : ""}`
             : st === "error"
               ? "Connector error"
               : st === "loading"

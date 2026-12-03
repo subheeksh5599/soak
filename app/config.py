@@ -128,5 +128,5 @@ def load() -> Settings:
         season_to=_env("SOAK_SEASON_TO", "11-01"),
         rain_daily_mean=_env("SOAK_RAIN_DAILY_MEAN", "1") == "1",
         hourly_refine=_env("SOAK_HOURLY_REFINE", "1") == "1",
-        refine_workers=_int("SOAK_REFINE_WORKERS", 6),
+        refine_workers=_int("SOAK_REFINE_WORKERS", 12),
     )
