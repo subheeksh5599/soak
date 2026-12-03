@@ -1,0 +1,71 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: {{ .Release.Name }}-soakcomponent1
+  namespace: {{ .Release.Namespace }}
+spec:
+  interval: 10m
+  chart:
+    spec:
+      chart: ./charts/ds2modulebase4
+      version: '1.0.0'
+      sourceRef:
+        kind: GitRepository
+        name: ds2charts
+        namespace: ds2
+      interval: 10m
+  # ds2modulebase4 has no probes and no Secret env. Add both to its Deployment.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: soakcomponent1
+            patch: |
+              - op: add
+                path: /spec/template/spec/containers/0/envFrom/-
+                value:
+                  secretRef:
+                    name: {{ include "soak.secretName" . }}
+                    optional: true
+              - op: add
+                path: /spec/template/spec/containers/0/startupProbe
+                value:
+                  httpGet:
+                    path: {{ .Values.probes.path }}
+                    port: http
+                  periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+                  failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+              - op: add
+                path: /spec/template/spec/containers/0/readinessProbe
+                value:
+                  httpGet:
+                    path: {{ .Values.probes.path }}
+                    port: http
+                  initialDelaySeconds: {{ .Values.probes.readiness.initialDelaySeconds }}
+                  periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+                  timeoutSeconds: {{ .Values.probes.readiness.timeoutSeconds }}
+                  failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+              - op: add
+                path: /spec/template/spec/containers/0/livenessProbe
+                value:
+                  httpGet:
+                    path: {{ .Values.probes.path }}
+                    port: http
+                  initialDelaySeconds: {{ .Values.probes.liveness.initialDelaySeconds }}
+                  periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+                  timeoutSeconds: {{ .Values.probes.liveness.timeoutSeconds }}
+                  failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+  values:
+    app:
+      name: soakcomponent1
+      port: 8000
+      env: true
+    image:
+      name: soak
+      tag: {{ .Chart.AppVersion | quote }}
+    service:
+      port: 8080
+    module:
+      name: {{ .Release.Name }}
+    {{- toYaml .Values.soakcomponent1 | nindent 4 }}

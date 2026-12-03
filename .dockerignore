@@ -1,0 +1,24 @@
+# Secrets and local env
+.env
+.env.*
+*.env
+
+# Local tooling and VCS
+.venv/
+.git/
+.gitignore
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.DS_Store
+.hermes-shots/
+
+# Frontend sources (prebuilt output lives in app/static)
+dashboard/
+landing/
+
+# Chart, docs and archives are not needed in the image
+chart/
+*.md
+*.tar
+*.zip

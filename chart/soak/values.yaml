@@ -1,0 +1,74 @@
+# values
+#
+# soakcomponent1 is passed as-is into the ds2modulebase4 values of the HelmRelease.
+# Everything under soakcomponent1.config becomes a plain env variable (ConfigMap).
+# Do not put tokens here. Tokens go in the Secret below.
+soakcomponent1:
+  config:
+    # Dataset endpoints from the DS2 Local Catalog (API Access Details).
+    SOAK_IRRIGATION_ENDPOINT: "https://ds2dataplane.idt.digiagro.ds2.agronit.gr/api/public"
+    SOAK_SENSORS_ENDPOINT: "https://ds2dataplane.idt.digiagro.ds2.agronit.gr/api/public"
+    SOAK_YIELDS_ENDPOINT: "https://ds2dataplane.idt.digiagro.ds2.agronit.gr/api/public"
+    SOAK_WEATHER_ENDPOINT: ""
+    # Paging and loading
+    SOAK_PAGE_SIZE: "1000"
+    SOAK_PAGING: "offset"
+    SOAK_MAX_PAGES: "400"
+    SOAK_TIMEOUT_S: "60"
+    SOAK_REFINE_WORKERS: "12"
+    SOAK_HOURLY_REFINE: "1"
+    # Season and verdict rules
+    SOAK_SENSOR_YEARS: "2020-2025"
+    SOAK_SEASON_FROM: "03-15"
+    SOAK_SEASON_TO: "11-01"
+    SOAK_RAIN_DAILY_MEAN: "1"
+    SOAK_RISE_POINTS: "2.0"
+    SOAK_RAIN_MM: "5.0"
+    SOAK_WINDOW_AFTER_H: "48"
+    SOAK_WINDOW_BEFORE_H: "24"
+    SOAK_STUCK_HOURS: "12"
+    SOAK_LANG: "el"
+    # Optional language model. Leave empty to use built-in text templates.
+    LLM_BASE_URL: ""
+    LLM_MODEL: ""
+  resourcesEnabled: true
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1536Mi
+
+# Probes added to the base chart Deployment by a Flux post-renderer.
+# /healthz answers 200 as soon as the server is up. Data loading takes about
+# 2 minutes in the background; /api/status reports "loading" then "ready".
+probes:
+  path: /healthz
+  startup:
+    periodSeconds: 10
+    failureThreshold: 30
+  readiness:
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 6
+  liveness:
+    initialDelaySeconds: 30
+    periodSeconds: 20
+    timeoutSeconds: 5
+    failureThreshold: 6
+
+# Kubernetes Secret with the dataset tokens. It is loaded into the container
+# with envFrom. Keep the values empty in git. Set them at install time, or set
+# create: false and point name at a Secret you made yourself.
+secret:
+  create: true
+  # Defaults to "<release name>-soak-tokens" when empty.
+  name: ""
+  data:
+    SOAK_IRRIGATION_TOKEN: ""
+    SOAK_SENSORS_TOKEN: ""
+    SOAK_YIELDS_TOKEN: ""
+    SOAK_WEATHER_TOKEN: ""
+    LLM_API_KEY: ""

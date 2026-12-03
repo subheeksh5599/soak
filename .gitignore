@@ -12,3 +12,6 @@ PLAN.md
 .DS_Store
 landing/reskin.py
 landing/build.py
+VIDEO.md
+ISSUE.md
+.hermes-shots/

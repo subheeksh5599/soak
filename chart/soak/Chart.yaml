@@ -1,0 +1,18 @@
+apiVersion: v2
+name: soak
+description: Soak irrigation check as a DS2 module (Flux HelmRelease on ds2modulebase4)
+
+# A chart can be either an 'application' or a 'library' chart.
+type: application
+
+# Chart version. Increment it each time you change the chart or its templates.
+version: 1.0.0
+
+# Version of the Soak container image this chart deploys.
+appVersion: "1.0.0"
+
+annotations:
+  category: "Hackathon"
+  # Matches app.name in templates/soakcomponent1.yaml, so the portal links to
+  # https://soakcomponent1.<domain>
+  frontendUrlPrefix: "soakcomponent1"
