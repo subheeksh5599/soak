@@ -124,6 +124,8 @@ export interface FixItem {
   count?: number
   m3?: number
   dates?: string[]
+  hint?: "sensor_works" | "check_sensor_first" | "unknown"
+  roots_same_season?: number
   depth?: string
   value?: number
   hours?: number

@@ -38,6 +38,14 @@ export function NotReady() {
 type T = ReturnType<typeof useT>["t"]
 
 export function fixText(f: FixItem, t: T): string {
+  const base = fixBase(f, t)
+  // data-based next step for repeated "no sign in the soil", per field-season
+  if (f.kind === "repeated_no_trace" && (f.hint === "sensor_works" || f.hint === "check_sensor_first"))
+    return `${base} ${t(`fix.hint.${f.hint}`)}`
+  return base
+}
+
+function fixBase(f: FixItem, t: T): string {
   return t(`fix.${f.kind}`, {
     count: f.count ?? 0,
     year: String(f.year ?? ""),
