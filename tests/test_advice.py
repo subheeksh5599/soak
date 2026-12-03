@@ -78,14 +78,14 @@ def test_wet_threshold_comes_from_rules():
 def test_over_sentence_en():
     a = engine.advice(row(60, need=1000, alloc=1600), [], 10.0)
     assert words.advice_sentences(a, "en") == [
-        "Next season, plan about 1000 m³ for this field instead of 1600 m³: that is what the crop needed after rain."]
+        "Next season, plan about 1\u202f000 m³ for this field instead of 1\u202f600 m³: that is what the crop needed after rain."]
 
 
 def test_matched_and_under_sentences_en():
     m = words.advice_template(engine.advice(row(5, need=1000, alloc=1050), [], 10.0), "en")
-    assert "matched the crop's need of about 1000 m³" in m
+    assert "matched the crop's need of about 1\u202f000 m³" in m
     u = words.advice_template(engine.advice(row(-30, need=1000, alloc=700), [], 10.0), "en")
-    assert "700 m³ was 30% below the crop's need of about 1000 m³" in u
+    assert "700 m³ was 30% below the crop's need of about 1\u202f000 m³" in u
 
 
 def test_no_sign_sentence_lists_three_dates_and_says_starting_with():

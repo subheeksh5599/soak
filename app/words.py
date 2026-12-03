@@ -280,12 +280,17 @@ def _join(items: list[str], word: str) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + f" {word} " + items[-1]
 
 
+def _big(x) -> str:
+    """Whole m³ with a narrow no-break space between thousands (the number checker ignores it)."""
+    return "?" if x is None else f"{round(float(x)):,}".replace(",", "\u202f")
+
+
 def advice_sentences(a: dict, lang: str) -> list[str]:
     """2-4 plain sentences from engine.advice() facts. Numbers come only from those facts."""
     lang = lang if lang in ADVICE else "en"
     t = ADVICE[lang]
     out: list[str] = []
-    kw = dict(need=fmt(a.get("need_m3")), alloc=fmt(a.get("allocated_m3")), pct=fmt(a.get("under_pct")))
+    kw = dict(need=_big(a.get("need_m3")), alloc=_big(a.get("allocated_m3")), pct=fmt(a.get("under_pct")))
     if a.get("allocation") in ("over", "matched", "under"):
         out.append(t[a["allocation"]].format(**kw))
     n = a.get("no_sign_count") or 0
