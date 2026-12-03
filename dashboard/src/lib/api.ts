@@ -89,7 +89,7 @@ export interface Season {
   year: number
   waterings: number
   m3_total: number | null
-  m3_wasted: number | null
+  m3_no_sign_or_not_needed: number | null
   counts: Record<VerdictKey, number>
   crop: string | null
   area_stremma: number | null
@@ -137,11 +137,12 @@ export interface Overview {
   fields: number
   fields_judged: number
   years: [number, number] | null
-  wasted_count: number
-  m3_wasted: number | null
+  no_sign_or_not_needed_count: number
+  m3_no_sign: number | null
+  m3_no_sign_or_not_needed: number | null
   m3_judged: number | null
   counts: Record<VerdictKey, number>
-  worst: { field: string; label?: string; year: number; no_trace: number; m3_wasted: number | null } | null
+  worst: { field: string; label?: string; year: number; no_trace: number; m3_no_sign: number | null } | null
   budget?: { seasons: number; over_10: number; allocated_m3: number; need_m3: number }
   refine?: Refine
   readings: number

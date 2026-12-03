@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import threading
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 
 from . import connector, engine, normalize, weather
@@ -108,7 +108,13 @@ class State:
         src = self.s.sensors
         todo = [v for v in self.verdicts if v.evidence and v.evidence[0].get("unit") == "cbar"
                 and v.evidence[0].get("before") is not None]
-        self.refine = {"status": "running", "done": 0, "total": len(todo), "changed": 0, "errors": 0}
+        self.refine = {"status": "running", "done": 0, "total": len(todo), "changed": 0, "errors": 0,
+                       # every watering that had a soil tension reading before it, judged or not:
+                       # the daily pass may already have set some aside (sensor at its limit)
+                       "note": "re-checks every watering with a soil tension reading before it, "
+                               "including ones the daily pass could not judge",
+                       "daily_verdicts": dict(Counter(v.verdict for v in todo)),
+                       "hourly_verdicts": {}, "transitions": {}}
         client = httpx.Client(timeout=self.s.timeout_s)
 
         def one(v):
@@ -142,8 +148,12 @@ class State:
             with ThreadPoolExecutor(max_workers=self.s.refine_workers) as ex:
                 for nv in ex.map(one, todo):
                     old = self.by_id.get(nv.id)
+                    hv = self.refine["hourly_verdicts"]
+                    hv[nv.verdict] = hv.get(nv.verdict, 0) + 1
                     if old is not None and old.verdict != nv.verdict:
                         self.refine["changed"] += 1
+                        k = f"{old.verdict}->{nv.verdict}"
+                        self.refine["transitions"][k] = self.refine["transitions"].get(k, 0) + 1
                     with self.lock:
                         self.by_id[nv.id] = nv
                     self.refine["done"] += 1

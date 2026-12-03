@@ -52,7 +52,7 @@ export function SeasonsPage() {
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis type="number" dataKey="m3_per_stremma" name={t("sn.water")} unit={` m³/${t("sn.str")}`} tick={{ fontSize: 11 }} />
                   <YAxis type="number" dataKey="yield_per_stremma_kg" name={t("sn.yield")} unit={` kg/${t("sn.str")}`} tick={{ fontSize: 11 }} />
-                  <ZAxis type="number" dataKey="m3_wasted" range={[40, 400]} name={t("sn.didNothing")} />
+                  <ZAxis type="number" dataKey="m3_no_sign_or_not_needed" range={[40, 400]} name={t("sn.didNothing")} />
                   <Tooltip
                     contentStyle={{ fontSize: 12 }}
                     formatter={(v: unknown, n: unknown) => [fmt(Number(v), 1), String(n)]}
@@ -105,7 +105,7 @@ export function SeasonsPage() {
                   <td className={"text-right font-medium " + ((r.budget?.over_pct ?? 0) > 10 ? "text-red-600" : "")}>
                     {r.budget?.over_pct == null ? "—" : `${r.budget.over_pct > 0 ? "+" : ""}${fmt(r.budget.over_pct)}%`}
                   </td>
-                  <td className="text-right">{fmt(r.m3_wasted)}</td>
+                  <td className="text-right">{fmt(r.m3_no_sign_or_not_needed)}</td>
                   <td className="text-right">{fmt(r.m3_per_stremma, 1)}</td>
                   <td className="text-right">{fmt(r.yield_per_stremma_kg)}</td>
                   <td className="text-right">{fmt(r.kg_per_m3, 2)}</td>

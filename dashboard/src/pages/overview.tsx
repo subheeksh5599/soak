@@ -73,7 +73,7 @@ export function OverviewPage() {
             {t("ov.sub", {
               notNeeded: fmt(o.counts.not_needed),
               noTrace: fmt(o.counts.no_trace),
-              m3: fmt(o.m3_wasted),
+              m3: fmt(o.m3_no_sign),
               unjudged: fmt(o.waterings_logged - o.waterings_judged),
             })}
           </p>
@@ -148,7 +148,7 @@ export function OverviewPage() {
                   {t("field", { label: o.worst.label ?? o.worst.field })} · {o.worst.year}
                 </div>
                 <div className="mt-1 text-lg font-semibold">{t("ov.worstTitle", { n: o.worst.no_trace })}</div>
-                <div className="text-sm text-muted-foreground">{t("ov.worstText", { m3: fmt(o.worst.m3_wasted) })}</div>
+                <div className="text-sm text-muted-foreground">{t("ov.worstText", { m3: fmt(o.worst.m3_no_sign) })}</div>
               </a>
             ) : (
               <Empty>{t("ov.noWorst")}</Empty>

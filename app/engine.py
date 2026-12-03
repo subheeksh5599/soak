@@ -501,7 +501,7 @@ def seasons(vs: list[Verdict], ys: list[YieldRec], bud: dict | None = None) -> l
                 kg = y.per_stremma_kg * y.area_stremma
         rows.append({
             "field": f, "year": yr, "waterings": len(g), "m3_total": _r(total, 0),
-            "m3_wasted": _r(wasted, 0), "counts": counts,
+            "m3_no_sign_or_not_needed": _r(wasted, 0), "counts": counts,
             "crop": y.crop if y else None, "area_stremma": _r(y.area_stremma) if y else None,
             "yield_per_stremma_kg": _r(y.per_stremma_kg, 0) if y else None,
             "yield_kg": _r(kg, 0),
@@ -553,24 +553,26 @@ def overview(vs: list[Verdict], rows: list[dict]) -> dict:
     wasted = [v for v in judged if v.verdict in WASTED]
     years = sorted({v.year for v in vs})
     worst = None
-    by_field = defaultdict(lambda: {"no_trace": 0, "m3_wasted": 0.0})
+    by_field = defaultdict(lambda: {"no_trace": 0, "m3_no_sign": 0.0})
     for v in judged:
         if v.verdict == "no_trace":
             by_field[(v.field, v.year)]["no_trace"] += 1
         if v.verdict in WASTED:
-            by_field[(v.field, v.year)]["m3_wasted"] += v.m3 or 0
+            by_field[(v.field, v.year)]["m3_no_sign"] += v.m3 or 0
     if by_field:
-        (wf, wy), wv = max(by_field.items(), key=lambda kv: (kv[1]["no_trace"], kv[1]["m3_wasted"]))
+        (wf, wy), wv = max(by_field.items(), key=lambda kv: (kv[1]["no_trace"], kv[1]["m3_no_sign"]))
         worst = {"field": wf, "year": wy, "no_trace": wv["no_trace"],
-                 "m3_wasted": _r(wv["m3_wasted"], 0)}
+                 "m3_no_sign": _r(wv["m3_no_sign"], 0)}
     return {
         "waterings_logged": len(vs),
         "waterings_judged": len(judged),
         "fields": len({v.field for v in vs}),
         "fields_judged": len({v.field for v in judged}),
         "years": [years[0], years[-1]] if years else None,
-        "wasted_count": len(wasted),
-        "m3_wasted": _r(sum(v.m3 or 0 for v in wasted), 0),
+        # planned allocations, not metered water: "no sign in the soil" plus "not needed"
+        "no_sign_or_not_needed_count": len(wasted),
+        "m3_no_sign_or_not_needed": _r(sum(v.m3 or 0 for v in wasted), 0),
+        "m3_no_sign": _r(sum(v.m3 or 0 for v in judged if v.verdict == "no_trace"), 0),
         "m3_judged": _r(sum(v.m3 or 0 for v in judged), 0),
         "counts": {k: sum(1 for v in vs if v.verdict == k) for k in VERDICTS},
         "worst": worst,

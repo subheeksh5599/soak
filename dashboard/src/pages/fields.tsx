@@ -230,7 +230,7 @@ function FieldView({ field, watering }: { field: string; watering?: string }) {
                   </>
                 )}
                 <Row k={t("s.logged")} v={`${fmt(season.m3_total)} m³`} />
-                <Row k={t("s.wasted")} v={`${fmt(season.m3_wasted)} m³`} />
+                <Row k={t("s.wasted")} v={`${fmt(season.m3_no_sign_or_not_needed)} m³`} />
                 <Row k={t("s.perStremma")} v={season.m3_per_stremma !== null ? `${fmt(season.m3_per_stremma, 1)} m³` : "—"} />
                 <Row k={t("s.yieldPerStremma")} v={season.yield_per_stremma_kg !== null ? `${fmt(season.yield_per_stremma_kg)} kg` : "—"} />
                 <Row k={t("s.yieldPerM3")} v={season.kg_per_m3 !== null ? `${fmt(season.kg_per_m3, 2)} kg` : "—"} />

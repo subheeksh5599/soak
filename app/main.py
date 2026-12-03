@@ -185,7 +185,7 @@ def _ask_facts(question: str, field: str | None) -> dict:
             a["m3_no_sign"] = round(a["m3_no_sign"] + v.m3)
     rows = sorted(per.values(), key=lambda r: (-r.get("no_trace", 0), -r["judged"]))
     ov = {k: state.overview.get(k) for k in ("waterings_logged", "waterings_judged", "fields_judged",
-                                              "years", "counts", "m3_wasted", "worst")}
+                                              "years", "counts", "m3_no_sign_or_not_needed", "m3_no_sign", "worst")}
     buds = [dict(field=lab.get(x["field"], {}).get("label", x["field"]), year=x.get("year"),
                  over_pct=x["budget"]["over_pct"], allocated_m3=x["budget"]["allocated_m3"],
                  need_m3=x["budget"]["need_m3"])
