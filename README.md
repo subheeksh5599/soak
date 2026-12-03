@@ -4,6 +4,7 @@
 
 ### Did the planned watering reach the roots? One plain answer per watering, from the soil sensor's own readings.
 
+[![CI](https://github.com/subheeksh5599/soak/actions/workflows/ci.yml/badge.svg)](https://github.com/subheeksh5599/soak/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](#tech-stack)
 [![API](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](#http-surface)
