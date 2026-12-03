@@ -40,6 +40,7 @@ Read from the running server's own API (`/api/status`, `/api/overview?lang=en`),
 | Public rain | Live | Open-Meteo Historical Weather API (ERA5 reanalysis), hourly rain at each prefecture's capital town, 14 prefectures, 736,512 hourly rows for 2020–2025. Used only when the field's own rain gauge has no reading around a watering |
 | Rain citations | Live | Of 2,259 judged waterings, 1,419 cite the field rain gauge, 840 cite Open-Meteo, 0 have no rain data. 73 were "not needed" because of public rain |
 | Connector weather dataset | None offered | The catalog offers no separate weather dataset, so public rain is used instead. `configured.weather` is `true` because public rain is on |
+| Languages (cross-pilot bonus) | Live | Every verdict, next-season plan and Ask answer in Greek, Slovenian and Romanian, plus English: the same question gets the same answer, with the same numbers |
 | Verdicts | Live | 7,260 planned waterings logged, 2,259 judged on 158 fields, 2020–2025 |
 | Hourly re-check | Done | 2,818 of 2,818 re-checked, 602 verdicts changed, 0 errors |
 | Season water budget | Live | 404 of 1,068 complete seasons allocated more than 10% above crop need |
@@ -117,6 +118,8 @@ The pilot data answers "what was planned" and "what did the sensor read", in two
 The water figure is the plan's own crop need, the dates are the real no-sign waterings, and the cbar value is the wet threshold in force. Nothing in it is invented by a model.
 
 **For the agronomist.** A fix list: fields with repeated "no sign in the soil" waterings in a season, sensors pinned at their limit, sensors stuck on one value for days, out-of-range readings, and days the root zone got clearly wetter with no logged watering and no rain. A season card per field and year with allocated water, crop need, yield per stremma, harvest per m³ and rank among fields with the same crop that year.
+
+**In Greek, Slovenian and Romanian.** The same question gets the same answer in all three, plus English. This is the hackathon's cross-pilot bonus route: an agent that "answers the same question in Greek, Slovenian and Romanian". Verdict labels, sentences, the next-season plan, the whole dashboard and Ask follow the language switch, and the numbers never change between languages because they come from code, not from translation.
 
 **For the data user.** Every dataset's fetch report (rows, pages, seconds, errors) and its first raw records exactly as the Connector returned them, the rules in force, sensor gaps, duplicate log rows, and a JSON API for all of it.
 
