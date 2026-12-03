@@ -58,6 +58,8 @@ class Settings:
     llm_base_url: str
     llm_api_key: str
     llm_model: str
+    llm_fallback_models: list
+    llm_fallback_api_key: str
     default_lang: str
     sensor_years: tuple[int, int]
     season_from: str
@@ -65,6 +67,8 @@ class Settings:
     rain_daily_mean: bool
     hourly_refine: bool
     refine_workers: int
+    # public rain (Open-Meteo archive at the prefecture capital) when a field has no gauge reading
+    public_rain: bool
     # optional field-name overrides, JSON: {"sensors": {"time": "ts", ...}, ...}
     field_map: dict
 
@@ -121,6 +125,8 @@ def load() -> Settings:
         llm_base_url=_env("LLM_BASE_URL"),
         llm_api_key=_env("LLM_API_KEY"),
         llm_model=_env("LLM_MODEL"),
+        llm_fallback_models=[x.strip() for x in _env("LLM_FALLBACK_MODELS").split(",") if x.strip()],
+        llm_fallback_api_key=_env("LLM_FALLBACK_API_KEY"),
         default_lang=_env("SOAK_LANG", "el"),
         field_map=_params("SOAK_FIELD_MAP"),
         sensor_years=_years(_env("SOAK_SENSOR_YEARS", "2020-2025")),
@@ -129,4 +135,5 @@ def load() -> Settings:
         rain_daily_mean=_env("SOAK_RAIN_DAILY_MEAN", "1") == "1",
         hourly_refine=_env("SOAK_HOURLY_REFINE", "1") == "1",
         refine_workers=_int("SOAK_REFINE_WORKERS", 12),
+        public_rain=_env("SOAK_PUBLIC_RAIN", "1").lower() not in ("0", "false", "no", "off"),
     )

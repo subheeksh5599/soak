@@ -292,6 +292,7 @@ Environment variables (from `app/config.py`). Endpoints and tokens come from the
 | `SOAK_FIELD_MAP` | Optional field-name overrides, JSON |
 | `SOAK_LANG` | Default language: `el`, `sl`, `ro` or `en` |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Optional OpenAI-compatible model for rewording |
+| `LLM_FALLBACK_MODELS`, `LLM_FALLBACK_API_KEY` | Optional. Comma-separated models tried in order when the main one is rate limited or fails, then the same models on a second key |
 
 ## Deploy with Helm
 

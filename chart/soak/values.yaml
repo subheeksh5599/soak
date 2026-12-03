@@ -31,6 +31,7 @@ soakcomponent1:
     # Optional language model. Leave empty to use built-in text templates.
     LLM_BASE_URL: ""
     LLM_MODEL: ""
+    LLM_FALLBACK_MODELS: ""
   resourcesEnabled: true
   resources:
     requests:
@@ -72,3 +73,4 @@ secret:
     SOAK_YIELDS_TOKEN: ""
     SOAK_WEATHER_TOKEN: ""
     LLM_API_KEY: ""
+    LLM_FALLBACK_API_KEY: ""
