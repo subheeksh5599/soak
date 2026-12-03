@@ -38,7 +38,7 @@ T = {
         "rain": "{F} {f}, {date}: the watering{vol} was not needed. {rain} mm of rain fell around that day{src}.",
         "shallow": "{F} {f}, {date}: the watering{vol} stayed shallow. Only the top layer got wetter; soil at {depth} stayed near {before}%. Try watering longer and less often.",
         "too_deep": "{F} {f}, {date}: the watering{vol} went too deep. The deepest sensor rose to {deep_peak}%, above its full point of {deep_full}%, so some water drained past the roots.",
-        "no_trace": "{F} {f}, {date}: the watering{vol} left no trace. Soil at {depth} stayed at {before}% to {peak}%. Check the valve, the pipe or the log.",
+        "no_trace": "{F} {f}, {date}: the watering{vol} left no trace. Soil at {depth} stayed at {before}% to {peak}%. {check}",
         "no_sensor": "{F} {f}, {date}: no soil readings around this watering, so it can't be judged.",
         "vol": " of {m3} m³",
         "suggest": " On this field, about {s} m³ has usually been enough to reach the roots.",
@@ -51,7 +51,7 @@ T = {
         "rain": "{F} {f}, {date}: το πότισμα{vol} δεν χρειαζόταν. Έπεσαν {rain} mm βροχής γύρω από εκείνη τη μέρα{src}.",
         "shallow": "{F} {f}, {date}: το πότισμα{vol} έμεινε στην επιφάνεια. Βράχηκε μόνο το πάνω στρώμα· στα {depth} η υγρασία έμεινε κοντά στο {before}%. Δοκιμάστε μεγαλύτερη διάρκεια, πιο αραιά.",
         "too_deep": "{F} {f}, {date}: το πότισμα{vol} πήγε πολύ βαθιά. Ο βαθύτερος αισθητήρας ανέβηκε στο {deep_peak}%, πάνω από το σημείο κορεσμού {deep_full}%, άρα νερό χάθηκε κάτω από τις ρίζες.",
-        "no_trace": "{F} {f}, {date}: το πότισμα{vol} δεν άφησε ίχνος. Η υγρασία στα {depth} έμεινε από {before}% έως {peak}%. Ελέγξτε τη βάνα, τον σωλήνα ή την καταγραφή.",
+        "no_trace": "{F} {f}, {date}: το πότισμα{vol} δεν άφησε ίχνος. Η υγρασία στα {depth} έμεινε από {before}% έως {peak}%. {check}",
         "no_sensor": "{F} {f}, {date}: δεν υπάρχουν μετρήσεις εδάφους γύρω από αυτό το πότισμα, οπότε δεν μπορεί να κριθεί.",
         "vol": " των {m3} m³",
         "suggest": " Σε αυτό το χωράφι, περίπου {s} m³ συνήθως αρκούν για να φτάσει το νερό στις ρίζες.",
@@ -64,7 +64,7 @@ T = {
         "rain": "{F} {f}, {date}: zalivanje{vol} ni bilo potrebno. Okoli tistega dne je padlo {rain} mm dežja{src}.",
         "shallow": "{F} {f}, {date}: zalivanje{vol} je ostalo plitvo. Navlažila se je le zgornja plast; na {depth} je vlaga ostala okoli {before} %. Zalivajte dlje in redkeje.",
         "too_deep": "{F} {f}, {date}: zalivanje{vol} je odteklo pregloboko. Najgloblji senzor se je dvignil na {deep_peak} %, nad polno točko {deep_full} %, zato je del vode odtekel pod korenine.",
-        "no_trace": "{F} {f}, {date}: zalivanje{vol} ni pustilo sledi. Vlaga na {depth} je ostala med {before} % in {peak} %. Preverite ventil, cev ali zapis.",
+        "no_trace": "{F} {f}, {date}: zalivanje{vol} ni pustilo sledi. Vlaga na {depth} je ostala med {before} % in {peak} %. {check}",
         "no_sensor": "{F} {f}, {date}: okoli tega zalivanja ni meritev tal, zato ga ni mogoče presoditi.",
         "vol": " ({m3} m³)",
         "suggest": " Na tej njivi je običajno zadostovalo približno {s} m³, da je voda dosegla korenine.",
@@ -77,7 +77,7 @@ T = {
         "rain": "{F} {f}, {date}: udarea{vol} nu era necesară. În jurul acelei zile au căzut {rain} mm de ploaie{src}.",
         "shallow": "{F} {f}, {date}: udarea{vol} a rămas la suprafață. S-a umezit doar stratul de sus; la {depth} umiditatea a rămas în jur de {before}%. Udați mai mult timp și mai rar.",
         "too_deep": "{F} {f}, {date}: udarea{vol} a trecut prea adânc. Senzorul cel mai adânc a urcat la {deep_peak}%, peste punctul de saturație de {deep_full}%, deci o parte din apă s-a pierdut sub rădăcini.",
-        "no_trace": "{F} {f}, {date}: udarea{vol} nu a lăsat nicio urmă. Umiditatea la {depth} a rămas între {before}% și {peak}%. Verificați robinetul, conducta sau registrul.",
+        "no_trace": "{F} {f}, {date}: udarea{vol} nu a lăsat nicio urmă. Umiditatea la {depth} a rămas între {before}% și {peak}%. {check}",
         "no_sensor": "{F} {f}, {date}: nu există măsurători ale solului în jurul acestei udări, deci nu poate fi evaluată.",
         "vol": " de {m3} m³",
         "suggest": " Pe această parcelă, aproximativ {s} m³ au ajuns de obicei la rădăcini.",
@@ -94,7 +94,7 @@ TT = {
         "tension_fell": "{F} {f}, {date}: the planned watering{vol} reached the roots. Soil tension fell from {before} to {peak} cbar (lower means wetter).",
         "already_wet": "{F} {f}, {date}: the planned watering{vol} was not needed. The soil was already wet: {before} cbar, at or below {full}.",
         "rain": "{F} {f}, {date}: the planned watering{vol} was not needed. {rain} mm of rain fell around that day{src}.",
-        "no_drop": "{F} {f}, {date}: the planned watering{vol} left no sign in the soil. Tension stayed at {before} to {peak} cbar. Check whether it happened, the valve, or the sensor.",
+        "no_drop": "{F} {f}, {date}: the planned watering{vol} left no sign in the soil. Tension stayed at {before} to {peak} cbar. {check}",
         "sensor_at_limit": "{F} {f}, {date}: can't judge this watering{vol}. The soil sensor was stuck at its limit ({before} cbar), so it may have lost contact with the soil.",
         "none": "{F} {f}, {date}: no soil readings around this watering{vol}, so it can't be judged.",
     },
@@ -102,7 +102,7 @@ TT = {
         "tension_fell": "{F} {f}, {date}: το προγραμματισμένο πότισμα{vol} έφτασε στις ρίζες. Η τάση του εδάφους έπεσε από {before} σε {peak} cbar (χαμηλότερη σημαίνει πιο υγρό).",
         "already_wet": "{F} {f}, {date}: το προγραμματισμένο πότισμα{vol} δεν χρειαζόταν. Το έδαφος ήταν ήδη υγρό: {before} cbar, κάτω από {full}.",
         "rain": "{F} {f}, {date}: το προγραμματισμένο πότισμα{vol} δεν χρειαζόταν. Έπεσαν {rain} mm βροχής γύρω από εκείνη τη μέρα{src}.",
-        "no_drop": "{F} {f}, {date}: το προγραμματισμένο πότισμα{vol} δεν άφησε ίχνος στο έδαφος. Η τάση έμεινε από {before} έως {peak} cbar. Ελέγξτε αν έγινε, τη βάνα ή τον αισθητήρα.",
+        "no_drop": "{F} {f}, {date}: το προγραμματισμένο πότισμα{vol} δεν άφησε ίχνος στο έδαφος. Η τάση έμεινε από {before} έως {peak} cbar. {check}",
         "sensor_at_limit": "{F} {f}, {date}: το πότισμα{vol} δεν μπορεί να κριθεί. Ο αισθητήρας ήταν κολλημένος στο όριό του ({before} cbar), ίσως έχασε επαφή με το έδαφος.",
         "none": "{F} {f}, {date}: δεν υπάρχουν μετρήσεις εδάφους γύρω από αυτό το πότισμα{vol}, οπότε δεν μπορεί να κριθεί.",
     },
@@ -110,7 +110,7 @@ TT = {
         "tension_fell": "{F} {f}, {date}: načrtovano zalivanje{vol} je doseglo korenine. Napetost tal je padla s {before} na {peak} cbar (nižje pomeni bolj vlažno).",
         "already_wet": "{F} {f}, {date}: načrtovano zalivanje{vol} ni bilo potrebno. Tla so bila že vlažna: {before} cbar, pod {full}.",
         "rain": "{F} {f}, {date}: načrtovano zalivanje{vol} ni bilo potrebno. Okoli tistega dne je padlo {rain} mm dežja{src}.",
-        "no_drop": "{F} {f}, {date}: načrtovano zalivanje{vol} v tleh ni pustilo sledi. Napetost je ostala med {before} in {peak} cbar. Preverite, ali je bilo izvedeno, ventil ali senzor.",
+        "no_drop": "{F} {f}, {date}: načrtovano zalivanje{vol} v tleh ni pustilo sledi. Napetost je ostala med {before} in {peak} cbar. {check}",
         "sensor_at_limit": "{F} {f}, {date}: zalivanja{vol} ni mogoče presoditi. Senzor je obstal na svoji meji ({before} cbar), morda je izgubil stik s tlemi.",
         "none": "{F} {f}, {date}: okoli tega zalivanja{vol} ni meritev tal, zato ga ni mogoče presoditi.",
     },
@@ -118,11 +118,50 @@ TT = {
         "tension_fell": "{F} {f}, {date}: udarea planificată{vol} a ajuns la rădăcini. Tensiunea solului a scăzut de la {before} la {peak} cbar (mai mic înseamnă mai umed).",
         "already_wet": "{F} {f}, {date}: udarea planificată{vol} nu era necesară. Solul era deja umed: {before} cbar, sub {full}.",
         "rain": "{F} {f}, {date}: udarea planificată{vol} nu era necesară. În jurul acelei zile au căzut {rain} mm de ploaie{src}.",
-        "no_drop": "{F} {f}, {date}: udarea planificată{vol} nu a lăsat nicio urmă în sol. Tensiunea a rămas între {before} și {peak} cbar. Verificați dacă a avut loc, robinetul sau senzorul.",
+        "no_drop": "{F} {f}, {date}: udarea planificată{vol} nu a lăsat nicio urmă în sol. Tensiunea a rămas între {before} și {peak} cbar. {check}",
         "sensor_at_limit": "{F} {f}, {date}: udarea{vol} nu poate fi evaluată. Senzorul era blocat la limita sa ({before} cbar), poate și-a pierdut contactul cu solul.",
         "none": "{F} {f}, {date}: nu există măsurători ale solului în jurul acestei udări{vol}, deci nu poate fi evaluată.",
     },
 }
+
+
+# Next step for "no sign in the soil", from the field-season's other verdicts (engine.no_sign_hint).
+# "unknown" keeps the generic check; the soil-moisture (%) and tension (cbar) sentences differ there.
+HINT = {
+    "en": {
+        "sensor_works": "The sensor on this field showed other waterings reaching the roots this season, so it works. Check whether this watering happened and whether the valve opened.",
+        "check_sensor_first": "No watering on this field showed up at the roots this season. Check the sensor first: its depth and its contact with the soil.",
+        "unknown_soil": "Check the valve, the pipe or the log.",
+        "unknown": "Check whether it happened, the valve, or the sensor.",
+    },
+    "el": {
+        "sensor_works": "Ο αισθητήρας σε αυτό το χωράφι έδειξε άλλα ποτίσματα να φτάνουν στις ρίζες αυτή τη σεζόν, άρα λειτουργεί. Ελέγξτε αν έγινε αυτό το πότισμα και αν άνοιξε η βάνα.",
+        "check_sensor_first": "Κανένα πότισμα σε αυτό το χωράφι δεν έφτασε στις ρίζες αυτή τη σεζόν. Ελέγξτε πρώτα τον αισθητήρα: το βάθος του και την επαφή του με το έδαφος.",
+        "unknown_soil": "Ελέγξτε τη βάνα, τον σωλήνα ή την καταγραφή.",
+        "unknown": "Ελέγξτε αν έγινε, τη βάνα ή τον αισθητήρα.",
+    },
+    "sl": {
+        "sensor_works": "Senzor na tej njivi je to sezono pokazal, da so druga zalivanja dosegla korenine, zato deluje. Preverite, ali je bilo to zalivanje izvedeno in ali se je ventil odprl.",
+        "check_sensor_first": "Na tej njivi to sezono nobeno zalivanje ni doseglo korenin. Najprej preverite senzor: njegovo globino in stik s tlemi.",
+        "unknown_soil": "Preverite ventil, cev ali zapis.",
+        "unknown": "Preverite, ali je bilo izvedeno, ventil ali senzor.",
+    },
+    "ro": {
+        "sensor_works": "Senzorul de pe această parcelă a arătat în acest sezon alte udări ajungând la rădăcini, deci funcționează. Verificați dacă această udare a avut loc și dacă robinetul s-a deschis.",
+        "check_sensor_first": "Nicio udare pe această parcelă nu a ajuns la rădăcini în acest sezon. Verificați mai întâi senzorul: adâncimea lui și contactul cu solul.",
+        "unknown_soil": "Verificați robinetul, conducta sau registrul.",
+        "unknown": "Verificați dacă a avut loc, robinetul sau senzorul.",
+    },
+}
+
+
+def check_text(v: dict, lang: str, soil: bool = False) -> str:
+    """The next-step sentence for a no-sign watering, chosen by its cause_hint."""
+    h = HINT.get(lang, HINT["en"])
+    hint = v.get("cause_hint")
+    if hint in ("sensor_works", "check_sensor_first"):
+        return h[hint]
+    return h["unknown_soil" if soil else "unknown"]
 
 
 def fmt(x) -> str:
@@ -171,7 +210,7 @@ def template(v: dict, lang: str) -> str:
         F=FIELD_WORD[lang], f=f["f"], date=f["date"], vol=vol, depth=f["depth"],
         before=fmt(f["before"]), peak=fmt(f["peak"]), full=fmt(f["full"]),
         deep_peak=fmt(f["deep_peak"]), deep_full=fmt(f["deep_full"]), rain=fmt(f["rain"]),
-        src=rain_src(v, lang))
+        src=rain_src(v, lang), check=check_text(v, lang, soil=True))
     s, m3 = f["s"], f["m3"]
     if s and m3 and v["verdict"] in ("not_needed", "too_deep", "no_trace") and m3 > s * 1.15:
         text += t["suggest"].format(s=fmt(s))
@@ -186,7 +225,7 @@ def _tension(v: dict, lang: str) -> str:
     vol = t["vol"].format(m3=fmt(f["m3"])) if f["m3"] else ""
     text = tt[key].format(F=FIELD_WORD[lang], f=f["f"], date=f["date"], vol=vol, before=fmt(f["before"]),
                           peak=fmt(f["peak"]), full=fmt(f["full"]), rain=fmt(f["rain"]),
-                          src=rain_src(v, lang))
+                          src=rain_src(v, lang), check=check_text(v, lang))
     s, m3 = f["s"], f["m3"]
     if s and m3 and v["verdict"] in ("not_needed", "no_trace") and m3 > s * 1.15:
         text += t["suggest"].format(s=fmt(s))
@@ -212,9 +251,13 @@ ADVICE = {
         "over": "Next season, plan about {need} m³ for this field instead of {alloc} m³: that is what the crop needed after rain.",
         "matched": "The allocation of {alloc} m³ matched the crop's need of about {need} m³; keep it next season.",
         "under": "The allocation of {alloc} m³ was {pct}% below the crop's need of about {need} m³; check that the crop did not go short.",
-        "no_sign": {"one": "{n} planned watering left no sign in the soil; check the valve, the pipe, the log or the sensor {when}.",
-                    "other": "{n} planned waterings left no sign in the soil; check the valve, the pipe, the log or the sensor {when}."},
-        "when": {"one": "on {dates}", "all": "on {dates}", "some": "starting with {dates}"},
+        "no_sign": {"one": "{n} planned watering left no sign in the soil; {check} {when}.",
+                    "other": "{n} planned waterings left no sign in the soil; {check} {when}."},
+        "check": {"unknown": "check the valve, the pipe, the log or the sensor",
+                  "sensor_works": {"one": "other waterings on this field reached the roots this season, so the sensor works: check whether this watering happened and whether the valve opened",
+                                   "other": "other waterings on this field reached the roots this season, so the sensor works: check whether these waterings happened and whether the valve opened"},
+                  "check_sensor_first": "no watering on this field showed up at the roots this season, so check the sensor first (its depth and its contact with the soil), then the waterings"},
+        "when": {"one": "on {dates}", "all": "on {dates}", "some": ", starting with {dates}"},
         "and": "and",
         "wet": {"one": "{n} planned watering was not needed because the soil was already wet: skip watering when the soil sensor reads at or below {wet} cbar.",
                 "other": "{n} planned waterings were not needed because the soil was already wet: skip watering when the soil sensor reads at or below {wet} cbar."},
@@ -226,8 +269,12 @@ ADVICE = {
         "over": "Την επόμενη σεζόν, προγραμματίστε περίπου {need} m³ για αυτό το χωράφι αντί για {alloc} m³: τόσο χρειάστηκε η καλλιέργεια μετά τη βροχή.",
         "matched": "Η κατανομή των {alloc} m³ ταίριαξε με την ανάγκη της καλλιέργειας (περίπου {need} m³)· κρατήστε την και την επόμενη σεζόν.",
         "under": "Η κατανομή των {alloc} m³ ήταν {pct}% κάτω από την ανάγκη της καλλιέργειας (περίπου {need} m³)· ελέγξτε μήπως η καλλιέργεια έμεινε χωρίς αρκετό νερό.",
-        "no_sign": {"one": "{n} προγραμματισμένο πότισμα δεν άφησε ίχνος στο έδαφος· ελέγξτε τη βάνα, τον σωλήνα, την καταγραφή ή τον αισθητήρα {when}.",
-                    "other": "{n} προγραμματισμένα ποτίσματα δεν άφησαν ίχνος στο έδαφος· ελέγξτε τη βάνα, τον σωλήνα, την καταγραφή ή τον αισθητήρα {when}."},
+        "no_sign": {"one": "{n} προγραμματισμένο πότισμα δεν άφησε ίχνος στο έδαφος· {check} {when}.",
+                    "other": "{n} προγραμματισμένα ποτίσματα δεν άφησαν ίχνος στο έδαφος· {check} {when}."},
+        "check": {"unknown": "ελέγξτε τη βάνα, τον σωλήνα, την καταγραφή ή τον αισθητήρα",
+                  "sensor_works": {"one": "άλλα ποτίσματα σε αυτό το χωράφι έφτασαν στις ρίζες αυτή τη σεζόν, άρα ο αισθητήρας λειτουργεί: ελέγξτε αν έγινε αυτό το πότισμα και αν άνοιξε η βάνα",
+                                   "other": "άλλα ποτίσματα σε αυτό το χωράφι έφτασαν στις ρίζες αυτή τη σεζόν, άρα ο αισθητήρας λειτουργεί: ελέγξτε αν έγιναν αυτά τα ποτίσματα και αν άνοιξε η βάνα"},
+                  "check_sensor_first": "κανένα πότισμα σε αυτό το χωράφι δεν έφτασε στις ρίζες αυτή τη σεζόν, οπότε ελέγξτε πρώτα τον αισθητήρα (το βάθος του και την επαφή του με το έδαφος) και μετά τα ποτίσματα"},
         "when": {"one": "στις {dates}", "all": "στις {dates}", "some": "ξεκινώντας από τις {dates}"},
         "and": "και",
         "wet": {"one": "{n} προγραμματισμένο πότισμα δεν χρειαζόταν, γιατί το έδαφος ήταν ήδη υγρό: μην ποτίζετε όταν ο αισθητήρας εδάφους δείχνει {wet} cbar ή λιγότερο.",
@@ -240,10 +287,14 @@ ADVICE = {
         "over": "Naslednjo sezono za to njivo načrtujte približno {need} m³ namesto {alloc} m³: toliko je pridelek potreboval po dežju.",
         "matched": "Dodelitev {alloc} m³ je ustrezala potrebi pridelka (približno {need} m³); ohranite jo tudi naslednjo sezono.",
         "under": "Dodelitev {alloc} m³ je bila za {pct} % nižja od potrebe pridelka (približno {need} m³); preverite, ali je pridelku primanjkovalo vode.",
-        "no_sign": {"one": "{n} načrtovano namakanje ni pustilo sledi v tleh; preverite ventil, cev, zapis ali senzor {when}.",
-                    "two": "{n} načrtovani namakanji nista pustili sledi v tleh; preverite ventil, cev, zapis ali senzor {when}.",
-                    "few": "{n} načrtovana namakanja niso pustila sledi v tleh; preverite ventil, cev, zapis ali senzor {when}.",
-                    "other": "{n} načrtovanih namakanj ni pustilo sledi v tleh; preverite ventil, cev, zapis ali senzor {when}."},
+        "no_sign": {"one": "{n} načrtovano namakanje ni pustilo sledi v tleh; {check} {when}.",
+                    "two": "{n} načrtovani namakanji nista pustili sledi v tleh; {check} {when}.",
+                    "few": "{n} načrtovana namakanja niso pustila sledi v tleh; {check} {when}.",
+                    "other": "{n} načrtovanih namakanj ni pustilo sledi v tleh; {check} {when}."},
+        "check": {"unknown": "preverite ventil, cev, zapis ali senzor",
+                  "sensor_works": {"one": "druga namakanja na tej njivi so to sezono dosegla korenine, zato senzor deluje: preverite, ali je bilo to namakanje izvedeno in ali se je ventil odprl,",
+                                   "other": "druga namakanja na tej njivi so to sezono dosegla korenine, zato senzor deluje: preverite, ali so bila ta namakanja izvedena in ali se je ventil odprl,"},
+                  "check_sensor_first": "nobeno namakanje na tej njivi to sezono ni doseglo korenin, zato najprej preverite senzor (globino in stik s tlemi), nato namakanja"},
         "when": {"one": "za dan {dates}", "all": "za dneve {dates}", "some": "najprej za dneve {dates}"},
         "and": "in",
         "wet": {"one": "{n} načrtovano namakanje ni bilo potrebno, ker so bila tla že vlažna: ne namakajte, ko senzor v tleh kaže {wet} cbar ali manj.",
@@ -260,9 +311,13 @@ ADVICE = {
         "over": "Sezonul viitor, planificați aproximativ {need} m³ pentru această parcelă în loc de {alloc} m³: atât a avut nevoie cultura după ploaie.",
         "matched": "Alocarea de {alloc} m³ s-a potrivit cu nevoia culturii (aproximativ {need} m³); păstrați-o și sezonul viitor.",
         "under": "Alocarea de {alloc} m³ a fost cu {pct}% sub nevoia culturii (aproximativ {need} m³); verificați dacă cultura a dus lipsă de apă.",
-        "no_sign": {"one": "{n} irigare planificată nu a lăsat nicio urmă în sol; verificați robinetul, conducta, registrul sau senzorul {when}.",
-                    "few": "{n} irigări planificate nu au lăsat nicio urmă în sol; verificați robinetul, conducta, registrul sau senzorul {when}.",
-                    "other": "{n} de irigări planificate nu au lăsat nicio urmă în sol; verificați robinetul, conducta, registrul sau senzorul {when}."},
+        "no_sign": {"one": "{n} irigare planificată nu a lăsat nicio urmă în sol; {check} {when}.",
+                    "few": "{n} irigări planificate nu au lăsat nicio urmă în sol; {check} {when}.",
+                    "other": "{n} de irigări planificate nu au lăsat nicio urmă în sol; {check} {when}."},
+        "check": {"unknown": "verificați robinetul, conducta, registrul sau senzorul",
+                  "sensor_works": {"one": "alte irigări pe această parcelă au ajuns la rădăcini în acest sezon, deci senzorul funcționează: verificați dacă această irigare a avut loc și dacă robinetul s-a deschis",
+                                   "other": "alte irigări pe această parcelă au ajuns la rădăcini în acest sezon, deci senzorul funcționează: verificați dacă aceste irigări au avut loc și dacă robinetul s-a deschis"},
+                  "check_sensor_first": "nicio irigare pe această parcelă nu a ajuns la rădăcini în acest sezon, deci verificați mai întâi senzorul (adâncimea și contactul cu solul), apoi irigările"},
         "when": {"one": "pentru data de {dates}", "all": "pentru datele {dates}", "some": "începând cu datele {dates}"},
         "and": "și",
         "wet": {"one": "{n} irigare planificată nu era necesară, deoarece solul era deja umed: nu irigați când senzorul de sol arată {wet} cbar sau mai puțin.",
@@ -298,7 +353,11 @@ def advice_sentences(a: dict, lang: str) -> list[str]:
         dates = a.get("no_sign_dates") or []
         w = "one" if len(dates) == 1 and n == 1 else ("all" if n <= len(dates) else "some")
         when = t["when"][w].format(dates=_join(dates, t["and"])) if dates else ""
-        out.append(t["no_sign"][plural(n, lang)].format(n=n, when=when).replace(" .", ".").replace(" ;", ";"))
+        c = t["check"].get(a.get("no_sign_hint") or "unknown", t["check"]["unknown"])
+        if isinstance(c, dict):
+            c = c["one" if n == 1 else "other"]
+        out.append(t["no_sign"][plural(n, lang)].format(n=n, check=c, when=when)
+                   .replace(" .", ".").replace(" ;", ";").replace(" ,", ",").replace(",.", "."))
     n = a.get("wet_count") or 0
     if n:
         out.append(t["wet"][plural(n, lang)].format(n=n, wet=fmt(a.get("wet_cbar"))))

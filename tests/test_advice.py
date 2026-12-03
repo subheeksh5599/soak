@@ -92,8 +92,10 @@ def test_no_sign_sentence_lists_three_dates_and_says_starting_with():
     a = engine.advice(row(60), season_verdicts(), 10.0)
     s = words.advice_sentences(a, "en")
     assert len(s) == 4
-    assert s[1] == ("4 planned waterings left no sign in the soil; check the valve, the pipe, the log or the "
-                    "sensor starting with 2023-06-01, 2023-06-20 and 2023-07-02.")
+    # one watering this season reached the roots, so the sensor works: point at the waterings
+    assert s[1] == ("4 planned waterings left no sign in the soil; other waterings on this field reached the roots "
+                    "this season, so the sensor works: check whether these waterings happened and whether the "
+                    "valve opened, starting with 2023-06-01, 2023-06-20 and 2023-07-02.")
     assert s[2].endswith("skip watering when the soil sensor reads at or below 10 cbar.")
     assert "(Open-Meteo archive at Larisa, prefecture capital; field rain gauge)" in s[3]
 
@@ -158,3 +160,50 @@ def test_unjudged_breakdown_by_reason():
 
 def test_unjudged_empty():
     assert engine.overview([], [])["unjudged"]["total"] == 0
+
+
+# ---------------------------------------------------------------- no-sign next step
+
+
+def test_advice_check_sensor_first_when_nothing_reached_roots():
+    vs = [V("no_trace", "no_drop", "2023-06-01", n=1), V("no_trace", "no_drop", "2023-06-09", n=2),
+          V("not_needed", "rain", "2023-06-05", n=3)]
+    a = engine.advice(row(0), vs, 10.0)
+    assert (a["no_sign_hint"], a["roots_same_season"]) == ("check_sensor_first", 0)
+    assert words.advice_sentences(a, "en")[1] == (
+        "2 planned waterings left no sign in the soil; no watering on this field showed up at the roots this season, "
+        "so check the sensor first (its depth and its contact with the soil), then the waterings "
+        "on 2023-06-01 and 2023-06-09.")
+
+
+def test_advice_sensor_works_singular():
+    vs = [V("no_trace", "no_drop", "2023-06-01", n=1), V("reached_roots", "tension_fell", "2023-06-09", n=2)]
+    a = engine.advice(row(0), vs, 10.0)
+    assert a["no_sign_hint"] == "sensor_works"
+    assert "check whether this watering happened and whether the valve opened on 2023-06-01." in \
+        words.advice_sentences(a, "en")[1]
+
+
+def test_advice_unknown_keeps_generic_check():
+    a = engine.advice(row(0), [V("no_trace", "no_drop", "2023-06-01")], 10.0)
+    assert a["no_sign_hint"] == "unknown"
+    assert "check the valve, the pipe, the log or the sensor on 2023-06-01." in words.advice_sentences(a, "en")[1]
+
+
+def test_advice_no_hint_without_no_sign():
+    assert engine.advice(row(0), [V("reached_roots", "tension_fell")], 10.0)["no_sign_hint"] is None
+
+
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("vs", [
+    [V("no_trace", "no_drop", "2023-06-01", n=1), V("reached_roots", "tension_fell", n=2)],
+    [V("no_trace", "no_drop", "2023-06-01", n=1), V("no_trace", "no_drop", "2023-06-03", n=2),
+     V("no_trace", "no_drop", "2023-06-07", n=3), V("no_trace", "no_drop", "2023-06-11", n=4)],
+    [V("no_trace", "no_drop", "2023-06-01", n=1)],
+])
+def test_advice_hints_render_in_every_language(lang, vs):
+    a = engine.advice(row(60), vs, 10.0)
+    text = words.advice_template(a, lang)
+    assert "{" not in text and ",." not in text and " ," not in text
+    ok, bad = numbers_ok(text, a)
+    assert ok, bad

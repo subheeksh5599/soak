@@ -131,3 +131,41 @@ def test_writer_rejects_model_sentence_with_invented_number(monkeypatch):
     monkeypatch.setattr(w, "chat", lambda *a, **k: "Tension went from 40 to 25 cbar.")
     assert w.answer("q", {"before": 40, "peak": 25}, "en") == {"text": "Tension went from 40 to 25 cbar.",
                                                                "source": "model"}
+
+
+# ---------------------------------------------------------------- no-sign next step
+
+HINTS = ("sensor_works", "check_sensor_first", "unknown", None)
+
+
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("hint", HINTS)
+@pytest.mark.parametrize("make", [
+    lambda h: soil_verdict(verdict="no_trace", reason="no_rise", cause_hint=h, roots_same_season=3),
+    lambda h: tension_verdict(verdict="no_trace", reason="no_drop", cause_hint=h, roots_same_season=0),
+])
+def test_no_sign_sentence_per_hint_passes_number_checker(lang, hint, make):
+    v = make(hint)
+    text = template(v, lang)
+    assert "{" not in text
+    ok, bad = numbers_ok(text, v)
+    assert ok, bad
+    if hint in ("sensor_works", "check_sensor_first"):
+        assert text.endswith(words.HINT[lang][hint])
+
+
+def test_no_sign_sentence_wording_in_english():
+    v = tension_verdict(verdict="no_trace", reason="no_drop", cause_hint="sensor_works")
+    assert "so it works. Check whether this watering happened and whether the valve opened." in template(v, "en")
+    v = tension_verdict(verdict="no_trace", reason="no_drop", cause_hint="check_sensor_first")
+    assert "Check the sensor first: its depth and its contact with the soil." in template(v, "en")
+    v = tension_verdict(verdict="no_trace", reason="no_drop", cause_hint="unknown")
+    assert template(v, "en").endswith("Check whether it happened, the valve, or the sensor.")
+    v = soil_verdict(verdict="no_trace", reason="no_rise")
+    assert template(v, "en").endswith("Check the valve, the pipe or the log.")
+
+
+def test_hint_sentences_use_local_field_words():
+    assert "χωράφι" in words.HINT["el"]["sensor_works"]
+    assert "njivi" in words.HINT["sl"]["sensor_works"]
+    assert "parcelă" in words.HINT["ro"]["sensor_works"]
