@@ -140,6 +140,24 @@ def field(field_id: str, lang: str | None = None, year: int | None = None):
     }
 
 
+@app.get("/api/field/{field_id}/advice")
+def field_advice(field_id: str, year: int | None = None, lang: str | None = None, reword: bool = False):
+    """Next-season plan for one field-season: computed facts plus 2-4 plain sentences."""
+    _need_ready()
+    lg = _lang(lang)
+    rows = [s for s in state.seasons if s["field"] == field_id and s.get("budget")
+            and (year is None or s["year"] == year)]
+    if not rows:
+        raise HTTPException(404, detail="no season budget for this field and year")
+    row = max(rows, key=lambda s: s["year"])
+    a = engine.advice(row, state.verdicts, state.rules.wet_cbar)
+    assert a is not None
+    words_ = writer.advice(a, lg) if reword else {"text": words.advice_template(a, lg), "source": "template",
+                                                  "sentences": words.advice_sentences(a, lg)}
+    return {"field": field_id, "label": state.labels.get(field_id, {}).get("label", field_id),
+            "year": row["year"], "facts": a, **words_}
+
+
 @app.get("/api/watering/{vid}")
 def watering(vid: str, lang: str | None = None):
     _need_ready()
@@ -225,6 +243,12 @@ def _ask_facts(question: str, field: str | None) -> dict:
             | {"field": lab.get(v.field, {}).get("label", v.field)}
             for v in state.verdicts if v.field in named and v.verdict != "no_sensor"
             and (not years or v.year in years)][:60]
+        facts["next_season_advice_of_named_fields"] = [
+            {"field": lab.get(s["field"], {}).get("label", s["field"]), "year": s["year"],
+             "advice": words.advice_template(a, "en")}
+            for s in state.seasons if s["field"] in named and s.get("budget")
+            and (not years or s["year"] in years)
+            for a in [engine.advice(s, state.verdicts, state.rules.wet_cbar)] if a][:6]
     return facts
 
 

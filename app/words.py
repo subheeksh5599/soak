@@ -193,6 +193,133 @@ def _tension(v: dict, lang: str) -> str:
     return text
 
 
+# ---------------------------------------------------------------- next-season advice
+
+def plural(n: int, lang: str) -> str:
+    """Plural category for a count: one / two / few / other (Slovenian has a dual, Romanian 'de')."""
+    if lang == "sl":
+        m = n % 100
+        return "one" if m == 1 else "two" if m == 2 else "few" if m in (3, 4) else "other"
+    if lang == "ro":
+        if n == 1:
+            return "one"
+        return "few" if n == 0 or 1 <= n % 100 <= 19 else "other"
+    return "one" if n == 1 else "other"
+
+
+ADVICE = {
+    "en": {
+        "over": "Next season, plan about {need} m³ for this field instead of {alloc} m³: that is what the crop needed after rain.",
+        "matched": "The allocation of {alloc} m³ matched the crop's need of about {need} m³; keep it next season.",
+        "under": "The allocation of {alloc} m³ was {pct}% below the crop's need of about {need} m³; check that the crop did not go short.",
+        "no_sign": {"one": "{n} planned watering left no sign in the soil; check the valve, the pipe, the log or the sensor {when}.",
+                    "other": "{n} planned waterings left no sign in the soil; check the valve, the pipe, the log or the sensor {when}."},
+        "when": {"one": "on {dates}", "all": "on {dates}", "some": "starting with {dates}"},
+        "and": "and",
+        "wet": {"one": "{n} planned watering was not needed because the soil was already wet: skip watering when the soil sensor reads at or below {wet} cbar.",
+                "other": "{n} planned waterings were not needed because the soil was already wet: skip watering when the soil sensor reads at or below {wet} cbar."},
+        "rain": {"one": "{n} planned watering was not needed because enough rain had fallen{src}.",
+                 "other": "{n} planned waterings were not needed because enough rain had fallen{src}."},
+        "nothing": "Nothing to change for next season from this season's records.",
+    },
+    "el": {
+        "over": "Την επόμενη σεζόν, προγραμματίστε περίπου {need} m³ για αυτό το χωράφι αντί για {alloc} m³: τόσο χρειάστηκε η καλλιέργεια μετά τη βροχή.",
+        "matched": "Η κατανομή των {alloc} m³ ταίριαξε με την ανάγκη της καλλιέργειας (περίπου {need} m³)· κρατήστε την και την επόμενη σεζόν.",
+        "under": "Η κατανομή των {alloc} m³ ήταν {pct}% κάτω από την ανάγκη της καλλιέργειας (περίπου {need} m³)· ελέγξτε μήπως η καλλιέργεια έμεινε χωρίς αρκετό νερό.",
+        "no_sign": {"one": "{n} προγραμματισμένο πότισμα δεν άφησε ίχνος στο έδαφος· ελέγξτε τη βάνα, τον σωλήνα, την καταγραφή ή τον αισθητήρα {when}.",
+                    "other": "{n} προγραμματισμένα ποτίσματα δεν άφησαν ίχνος στο έδαφος· ελέγξτε τη βάνα, τον σωλήνα, την καταγραφή ή τον αισθητήρα {when}."},
+        "when": {"one": "στις {dates}", "all": "στις {dates}", "some": "ξεκινώντας από τις {dates}"},
+        "and": "και",
+        "wet": {"one": "{n} προγραμματισμένο πότισμα δεν χρειαζόταν, γιατί το έδαφος ήταν ήδη υγρό: μην ποτίζετε όταν ο αισθητήρας εδάφους δείχνει {wet} cbar ή λιγότερο.",
+                "other": "{n} προγραμματισμένα ποτίσματα δεν χρειάζονταν, γιατί το έδαφος ήταν ήδη υγρό: μην ποτίζετε όταν ο αισθητήρας εδάφους δείχνει {wet} cbar ή λιγότερο."},
+        "rain": {"one": "{n} προγραμματισμένο πότισμα δεν χρειαζόταν, γιατί είχε βρέξει αρκετά{src}.",
+                 "other": "{n} προγραμματισμένα ποτίσματα δεν χρειάζονταν, γιατί είχε βρέξει αρκετά{src}."},
+        "nothing": "Από τα στοιχεία αυτής της σεζόν δεν προκύπτει κάτι να αλλάξει την επόμενη.",
+    },
+    "sl": {
+        "over": "Naslednjo sezono za to njivo načrtujte približno {need} m³ namesto {alloc} m³: toliko je pridelek potreboval po dežju.",
+        "matched": "Dodelitev {alloc} m³ je ustrezala potrebi pridelka (približno {need} m³); ohranite jo tudi naslednjo sezono.",
+        "under": "Dodelitev {alloc} m³ je bila za {pct} % nižja od potrebe pridelka (približno {need} m³); preverite, ali je pridelku primanjkovalo vode.",
+        "no_sign": {"one": "{n} načrtovano namakanje ni pustilo sledi v tleh; preverite ventil, cev, zapis ali senzor {when}.",
+                    "two": "{n} načrtovani namakanji nista pustili sledi v tleh; preverite ventil, cev, zapis ali senzor {when}.",
+                    "few": "{n} načrtovana namakanja niso pustila sledi v tleh; preverite ventil, cev, zapis ali senzor {when}.",
+                    "other": "{n} načrtovanih namakanj ni pustilo sledi v tleh; preverite ventil, cev, zapis ali senzor {when}."},
+        "when": {"one": "za dan {dates}", "all": "za dneve {dates}", "some": "najprej za dneve {dates}"},
+        "and": "in",
+        "wet": {"one": "{n} načrtovano namakanje ni bilo potrebno, ker so bila tla že vlažna: ne namakajte, ko senzor v tleh kaže {wet} cbar ali manj.",
+                "two": "{n} načrtovani namakanji nista bili potrebni, ker so bila tla že vlažna: ne namakajte, ko senzor v tleh kaže {wet} cbar ali manj.",
+                "few": "{n} načrtovana namakanja niso bila potrebna, ker so bila tla že vlažna: ne namakajte, ko senzor v tleh kaže {wet} cbar ali manj.",
+                "other": "{n} načrtovanih namakanj ni bilo potrebnih, ker so bila tla že vlažna: ne namakajte, ko senzor v tleh kaže {wet} cbar ali manj."},
+        "rain": {"one": "{n} načrtovano namakanje ni bilo potrebno, ker je padlo dovolj dežja{src}.",
+                 "two": "{n} načrtovani namakanji nista bili potrebni, ker je padlo dovolj dežja{src}.",
+                 "few": "{n} načrtovana namakanja niso bila potrebna, ker je padlo dovolj dežja{src}.",
+                 "other": "{n} načrtovanih namakanj ni bilo potrebnih, ker je padlo dovolj dežja{src}."},
+        "nothing": "Glede na zapise te sezone za naslednjo ni treba ničesar spremeniti.",
+    },
+    "ro": {
+        "over": "Sezonul viitor, planificați aproximativ {need} m³ pentru această parcelă în loc de {alloc} m³: atât a avut nevoie cultura după ploaie.",
+        "matched": "Alocarea de {alloc} m³ s-a potrivit cu nevoia culturii (aproximativ {need} m³); păstrați-o și sezonul viitor.",
+        "under": "Alocarea de {alloc} m³ a fost cu {pct}% sub nevoia culturii (aproximativ {need} m³); verificați dacă cultura a dus lipsă de apă.",
+        "no_sign": {"one": "{n} irigare planificată nu a lăsat nicio urmă în sol; verificați robinetul, conducta, registrul sau senzorul {when}.",
+                    "few": "{n} irigări planificate nu au lăsat nicio urmă în sol; verificați robinetul, conducta, registrul sau senzorul {when}.",
+                    "other": "{n} de irigări planificate nu au lăsat nicio urmă în sol; verificați robinetul, conducta, registrul sau senzorul {when}."},
+        "when": {"one": "pentru data de {dates}", "all": "pentru datele {dates}", "some": "începând cu datele {dates}"},
+        "and": "și",
+        "wet": {"one": "{n} irigare planificată nu era necesară, deoarece solul era deja umed: nu irigați când senzorul de sol arată {wet} cbar sau mai puțin.",
+                "few": "{n} irigări planificate nu erau necesare, deoarece solul era deja umed: nu irigați când senzorul de sol arată {wet} cbar sau mai puțin.",
+                "other": "{n} de irigări planificate nu erau necesare, deoarece solul era deja umed: nu irigați când senzorul de sol arată {wet} cbar sau mai puțin."},
+        "rain": {"one": "{n} irigare planificată nu era necesară, deoarece plouase suficient{src}.",
+                 "few": "{n} irigări planificate nu erau necesare, deoarece plouase suficient{src}.",
+                 "other": "{n} de irigări planificate nu erau necesare, deoarece plouase suficient{src}."},
+        "nothing": "Din datele acestui sezon nu reiese nimic de schimbat pentru sezonul viitor.",
+    },
+}
+
+
+def _join(items: list[str], word: str) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + f" {word} " + items[-1]
+
+
+def advice_sentences(a: dict, lang: str) -> list[str]:
+    """2-4 plain sentences from engine.advice() facts. Numbers come only from those facts."""
+    lang = lang if lang in ADVICE else "en"
+    t = ADVICE[lang]
+    out: list[str] = []
+    kw = dict(need=fmt(a.get("need_m3")), alloc=fmt(a.get("allocated_m3")), pct=fmt(a.get("under_pct")))
+    if a.get("allocation") in ("over", "matched", "under"):
+        out.append(t[a["allocation"]].format(**kw))
+    n = a.get("no_sign_count") or 0
+    if n:
+        dates = a.get("no_sign_dates") or []
+        w = "one" if len(dates) == 1 and n == 1 else ("all" if n <= len(dates) else "some")
+        when = t["when"][w].format(dates=_join(dates, t["and"])) if dates else ""
+        out.append(t["no_sign"][plural(n, lang)].format(n=n, when=when).replace(" .", ".").replace(" ;", ";"))
+    n = a.get("wet_count") or 0
+    if n:
+        out.append(t["wet"][plural(n, lang)].format(n=n, wet=fmt(a.get("wet_cbar"))))
+    n = a.get("rain_count") or 0
+    if n:
+        parts = [rain_src(s, lang).strip()[1:-1] for s in a.get("rain_sources") or [] if s.get("rain_source")]
+        src = f" ({'; '.join(parts)})" if parts else ""
+        out.append(t["rain"][plural(n, lang)].format(n=n, src=src))
+    if not out:
+        out.append(t["nothing"])
+    return out
+
+
+def advice_template(a: dict, lang: str) -> str:
+    return " ".join(advice_sentences(a, lang))
+
+
+ADVICE_SYSTEM = (
+    "You write for farmers. Rewrite the given next-season advice in {lang} so it sounds natural and "
+    "plain, in two to four short sentences. Keep the meaning, every date and every number exactly; use "
+    "only numbers that appear in the facts. Soil tension in cbar: lower means wetter. Rain already fell; "
+    "never call it a forecast. Keep where the rain was measured. A farm field is 'Χωράφι' in Greek, "
+    "'njiva' in Slovenian, 'parcelă' in Romanian; irrigation is 'πότισμα', 'namakanje', 'irigare'. No markdown."
+)
+
+
 # ---------------------------------------------------------------- number checker
 
 NUM = re.compile(r"\d+(?:[.,]\d+)?")
@@ -337,6 +464,12 @@ class Writer:
         base = template(v, lang)
         return _cached(self, json.dumps(v, sort_keys=True, default=str), lang, base)
 
+    def advice(self, a: dict, lang: str) -> dict:
+        """Next-season advice: template, optionally reworded by the model behind the number checker."""
+        base = advice_template(a, lang)
+        res = _cached(self, json.dumps(a, sort_keys=True, default=str), lang, base, system=ADVICE_SYSTEM)
+        return dict(res, sentences=advice_sentences(a, lang))
+
     def answer(self, question: str, facts: dict, lang: str) -> dict:
         system = (
             "You answer questions about irrigation on the Greek pilot farms, ONLY from the JSON "
@@ -356,17 +489,17 @@ class Writer:
         return {"text": out, "source": "model"}
 
 
-_cache: dict[tuple[str, str], dict] = {}
+_cache: dict[tuple[str, ...], dict] = {}
 
 
-def _cached(w: Writer, vkey: str, lang: str, base: str) -> dict:
-    k = (vkey, lang)
+def _cached(w: Writer, vkey: str, lang: str, base: str, system: str = SYSTEM) -> dict:
+    k = (vkey, lang, system[:40])
     if k in _cache:
         return _cache[k]
     res = {"text": base, "source": "template"}
     if w.enabled:
         v = json.loads(vkey)
-        out = w.chat(SYSTEM.format(lang=LANGS.get(lang, "English")),
+        out = w.chat(system.format(lang=LANGS.get(lang, "English")),
                      f"Facts: {vkey}\nSentence: {base}")
         if out:
             ok, bad = numbers_ok(out, {"facts": v, "base": base})

@@ -577,7 +577,64 @@ def overview(vs: list[Verdict], rows: list[dict]) -> dict:
         "m3_judged": _r(sum(v.m3 or 0 for v in judged), 0),
         "counts": {k: sum(1 for v in vs if v.verdict == k) for k in VERDICTS},
         "worst": worst,
+        "unjudged": unjudged(vs),
     }
+
+
+UNJUDGED_REASONS = {
+    "no soil sensor on this field": "no_sensor_on_field",
+    "the sensor sent no readings around this watering": "no_readings",
+    "sensor_at_limit": "sensor_at_limit",
+}
+
+
+def unjudged(vs: list[Verdict]) -> dict:
+    """Waterings that could not be judged, counted by why."""
+    out = {"total": 0, "no_sensor_on_field": 0, "no_readings": 0, "sensor_at_limit": 0, "other": 0}
+    for v in vs:
+        if v.verdict == "no_sensor":
+            out["total"] += 1
+            out[UNJUDGED_REASONS.get(v.reason, "other")] += 1
+    return out
+
+
+def advice(row: dict, vs: list[Verdict], wet_cbar: float) -> dict | None:
+    """Next-season plan for one field-season with a budget. Every number is computed here.
+
+    row: a season row from seasons(); vs: verdicts (any; filtered to this field and year).
+    """
+    bud = row.get("budget")
+    if not bud:
+        return None
+    f, yr = row["field"], row["year"]
+    g = sorted((v for v in vs if v.field == f and v.year == yr), key=lambda v: v.ts)
+    out: dict[str, Any] = {"field": f, "year": yr, "need_m3": bud.get("need_m3"),
+                           "allocated_m3": bud.get("allocated_m3"), "over_pct": bud.get("over_pct"),
+                           "allocation": None, "under_pct": None}
+    op = bud.get("over_pct")
+    if op is not None and bud.get("need_m3") is not None and bud.get("allocated_m3") is not None:
+        if op > 10:
+            out["allocation"] = "over"
+        elif op < -10:
+            out["allocation"] = "under"
+            out["under_pct"] = -op
+        else:
+            out["allocation"] = "matched"
+    no_sign = [v for v in g if v.verdict == "no_trace"]
+    out["no_sign_count"] = len(no_sign)
+    out["no_sign_dates"] = [v.date for v in no_sign[:3]]
+    wet = [v for v in g if v.verdict == "not_needed" and v.reason in ("already_wet", "already_full")]
+    out["wet_count"] = len(wet)
+    out["wet_cbar"] = wet_cbar
+    rain = [v for v in g if v.verdict == "not_needed" and v.reason == "rain"]
+    out["rain_count"] = len(rain)
+    srcs: dict[tuple, int] = {}
+    for v in rain:
+        k = (v.rain_source, v.rain_town)
+        srcs[k] = srcs.get(k, 0) + 1
+    out["rain_sources"] = [{"rain_source": s, "rain_town": t, "count": n}
+                           for (s, t), n in sorted(srcs.items(), key=lambda kv: -kv[1]) if s]
+    return out
 
 
 def now_utc() -> datetime:
