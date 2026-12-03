@@ -33,7 +33,7 @@ Read from the running server's own API (`/api/status`, `/api/overview?lang=en`),
 
 | Surface | Status | The evidence |
 |---|---|---|
-| Public deployment | Live | [soak-psi.vercel.app](https://soak-psi.vercel.app): static pages on Vercel, API proxied to the `soak:1.0.0` container |
+| Public deployment | Live | [soak-psi.vercel.app](https://soak-psi.vercel.app): static pages on Vercel, API proxied to the `soak:1.0.1` container |
 | Irrigation plan via the Connector | Live | 1,584 records, 2 pages, `total_reported` 1,584 |
 | Soil and weather sensors via the Connector | Live | 124,972 daily rows over 27 pages, one request range per season 2020–2025 |
 | Crop yields via the Connector | Live | 1,584 records |
@@ -109,11 +109,11 @@ The pilot data answers "what was planned" and "what did the sensor read", in two
 
 ## What it does for each reader
 
-**For the farmer.** One sentence per planned watering, in their language, with the field name, the date, the volume and the two sensor readings that decided it. When a watering left no sign, the sentence names what to check: whether it happened, the valve, or the sensor. When a field has at least two waterings that reached the roots, the sentence for a larger watering that left no sign says how much has usually been enough on that field (the median of those that worked).
+**For the farmer.** One sentence per planned watering, in their language, with the field name, the date, the volume and the two sensor readings that decided it. When a watering left no sign, the sentence names what to check, from the field's other waterings that season: if any of them reached the roots, the sensor works, so check whether this watering happened and whether the valve opened; if none reached the roots and at least two left no sign, check the sensor first (its depth and its contact with the soil); otherwise check whether it happened, the valve, or the sensor. On the live data after the hourly re-check: 444 no-sign waterings where the sensor works, 656 where the sensor should be checked first, 12 with too little to go on (`no_sign_hints` in `/api/overview`). When a field has at least two waterings that reached the roots, the sentence for a larger watering that left no sign says how much has usually been enough on that field (the median of those that worked).
 
 **Next season, for the farmer.** Each field's season card ends with a short plan in their language. Example for field O1.2, 2023:
 
-> Next season, plan about 13 409 m³ for this field instead of 17 565 m³: that is what the crop needed after rain. 2 planned waterings left no sign in the soil; check the valve, the pipe, the log or the sensor on 2023-06-06 and 2023-07-12. 2 planned waterings were not needed because the soil was already wet: skip watering when the soil sensor reads at or below 10 cbar.
+> Next season, plan about 13 409 m³ for this field instead of 17 565 m³: that is what the crop needed after rain. 2 planned waterings left no sign in the soil; other waterings on this field reached the roots this season, so the sensor works: check whether these waterings happened and whether the valve opened on 2023-06-06 and 2023-07-12. 2 planned waterings were not needed because the soil was already wet: skip watering when the soil sensor reads at or below 10 cbar.
 
 The water figure is the plan's own crop need, the dates are the real no-sign waterings, and the cbar value is the wet threshold in force. Nothing in it is invented by a model.
 
@@ -265,7 +265,7 @@ The dashboard UI is built from shadcn components. Their MIT licence is in `dashb
 - **The thresholds are assumptions.** 10 cbar for wet, a 3 cbar and 20% fall for "reached", 199 cbar for the sensor ceiling and 5 mm of rain are common rules of thumb for Watermark sensors, not values calibrated on these fields. All of them are environment variables (`SOAK_WET_CBAR`, `SOAK_DROP_CBAR`, `SOAK_DROP_FRAC`, `SOAK_MAX_CBAR`, `SOAK_RAIN_MM`, ...) and the active values are shown on the Data & checks page.
 - **One sensor per field.** Tension at one spot stands in for the whole field.
 - **The budget trusts the plan's own inputs.** ETc, effective rain, efficiency and area come from the irrigation records. Soak does the arithmetic; it does not check those inputs.
-- **Tests cover the rules, not the live pilot.** 162 unit tests check the verdict rules, configurable thresholds, the hourly re-check, the season budget, the next-season plan, the number checker and rain sources on hand-built inputs. They do not prove the thresholds suit these fields.
+- **Tests cover the rules, not the live pilot.** 223 unit tests check the verdict rules, configurable thresholds, the hourly re-check, the season budget, the next-season plan, the number checker and rain sources on hand-built inputs. They do not prove the thresholds suit these fields.
 
 ## Security
 
@@ -294,7 +294,7 @@ app/
 dashboard/       React source for /dashboard/ (builds into app/static/dashboard)
 landing/         art for the landing page
 chart/soak/      Helm chart for the DS2 Marketplace
-tests/           162 unit tests (pytest), run by GitHub Actions with helm lint, the dashboard build and the Docker build
+tests/           223 unit tests (pytest), run by GitHub Actions with helm lint, the dashboard build and the Docker build
 Dockerfile       linux/amd64 image, non-root
 ```
 
@@ -343,7 +343,7 @@ Environment variables (from `app/config.py`). Endpoints and tokens come from the
 
 ```bash
 .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/python -m pytest -q     # 162 passed
+.venv/bin/python -m pytest -q     # 223 passed
 ```
 
 ## Deploy with Helm
@@ -352,11 +352,11 @@ The chart is in `chart/soak`, built on the DS2 hackathon module template (`ds2mo
 
 ```bash
 # image the Marketplace form takes as a file
-docker buildx build --platform linux/amd64 -t soak:1.0.0 --load .
-docker save -o soak-1.0.0.tar soak:1.0.0
+docker buildx build --platform linux/amd64 -t soak:1.0.1 --load .
+docker save -o soak-1.0.1.tar soak:1.0.1
 
 # chart zip with the soak/ folder inside
-cd chart && zip -r soak-1.0.0.zip soak -x '*.DS_Store'
+cd chart && zip -r soak-1.0.1.zip soak -x '*.DS_Store'
 
 # or install directly on a cluster that has the DS2 base charts
 helm install soak chart/soak -n <namespace> \
