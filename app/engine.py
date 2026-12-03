@@ -200,6 +200,8 @@ class Verdict:
     resolution: str = "daily"     # "hourly" once re-checked against hourly readings
     rain_source: str | None = None  # "field rain gauge" | "Open-Meteo archive at <town> (prefecture capital)"
     rain_town: str | None = None    # set when the rain came from the public archive
+    cause_hint: str | None = None   # no_trace only: "sensor_works" | "check_sensor_first" | "unknown"
+    roots_same_season: int | None = None  # no_trace only: waterings on this field-season that reached the roots
 
     def public(self) -> dict:
         return self.__dict__.copy()
@@ -334,7 +336,41 @@ def judge_all(ws: list[Watering], fields: dict[str, FieldData], rules: Rules) ->
     for i, w in enumerate(sorted(ws, key=lambda x: (x.field, x.ts))):
         out.append(judge(w, fields.get(w.field), rules, i))
     _suggest(out)
+    cause_hints(out)
     return out
+
+
+NO_SIGN_HINTS = ("sensor_works", "check_sensor_first", "unknown")
+
+
+def no_sign_hint(roots: int, no_trace: int) -> str:
+    """Next step for a 'no sign in the soil' watering, from its field-season's other verdicts.
+
+    roots: judged waterings on the same field and season that reached the roots;
+    no_trace: no-sign waterings on the same field and season (this one included).
+    """
+    if roots >= 1:
+        return "sensor_works"       # the sensor saw water arrive that season, so it works
+    if no_trace >= 2:
+        return "check_sensor_first"  # nothing reached the roots all season: suspect the sensor
+    return "unknown"
+
+
+def cause_hints(vs: list[Verdict]) -> None:
+    """Set cause_hint and roots_same_season on every no_trace verdict (others get None)."""
+    roots: dict[tuple, int] = defaultdict(int)
+    nt: dict[tuple, int] = defaultdict(int)
+    for v in vs:
+        if v.verdict == "reached_roots":
+            roots[(v.field, v.year)] += 1
+        elif v.verdict == "no_trace":
+            nt[(v.field, v.year)] += 1
+    for v in vs:
+        if v.verdict == "no_trace":
+            k = (v.field, v.year)
+            v.cause_hint, v.roots_same_season = no_sign_hint(roots[k], nt[k]), roots[k]
+        else:
+            v.cause_hint, v.roots_same_season = None, None
 
 
 def _suggest(vs: list[Verdict]) -> None:
@@ -530,11 +566,17 @@ def fix_list(vs: list[Verdict], checks: list[dict], unlogged: list[dict]) -> lis
     for v in vs:
         if v.verdict == "no_trace":
             nt[(v.field, v.year)].append(v)
+    roots = defaultdict(int)
+    for v in vs:
+        if v.verdict == "reached_roots":
+            roots[(v.field, v.year)] += 1
     for (f, yr), g in nt.items():
         if len(g) >= 2:
             items.append({"field": f, "kind": "repeated_no_trace", "year": yr, "count": len(g),
                           "m3": _r(sum(v.m3 or 0 for v in g), 0),
-                          "dates": [v.date for v in g][:8]})
+                          "dates": [v.date for v in g][:8],
+                          "hint": no_sign_hint(roots[(f, yr)], len(g)),
+                          "roots_same_season": roots[(f, yr)]})
     for c in checks:
         if c["kind"] in ("stuck", "out_of_range", "at_limit"):
             items.append(c)
@@ -578,6 +620,8 @@ def overview(vs: list[Verdict], rows: list[dict]) -> dict:
         "counts": {k: sum(1 for v in vs if v.verdict == k) for k in VERDICTS},
         "worst": worst,
         "unjudged": unjudged(vs),
+        "no_sign_hints": {h: sum(1 for v in vs if v.verdict == "no_trace" and v.cause_hint == h)
+                          for h in NO_SIGN_HINTS},
     }
 
 
@@ -623,6 +667,9 @@ def advice(row: dict, vs: list[Verdict], wet_cbar: float) -> dict | None:
     no_sign = [v for v in g if v.verdict == "no_trace"]
     out["no_sign_count"] = len(no_sign)
     out["no_sign_dates"] = [v.date for v in no_sign[:3]]
+    roots = sum(1 for v in g if v.verdict == "reached_roots")
+    out["roots_same_season"] = roots
+    out["no_sign_hint"] = no_sign_hint(roots, len(no_sign)) if no_sign else None
     wet = [v for v in g if v.verdict == "not_needed" and v.reason in ("already_wet", "already_full")]
     out["wet_count"] = len(wet)
     out["wet_cbar"] = wet_cbar

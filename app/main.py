@@ -168,7 +168,7 @@ def watering(vid: str, lang: str | None = None):
     d["label"] = words.LABEL[d["verdict"]][lg]
     d["words"] = writer.sentence({k: d[k] for k in (
         "id", "field", "field_label", "date", "time", "m3", "verdict", "reason", "root_depth", "evidence",
-        "rain_mm", "rain_source", "rain_town", "suggestion_m3")}, lg)
+        "rain_mm", "rain_source", "rain_town", "suggestion_m3", "cause_hint", "roots_same_season")}, lg)
     d["template"] = words.template(d, lg)
     return d
 

@@ -163,6 +163,7 @@ class State:
             with self.lock:
                 self.verdicts = [self.by_id.get(v.id, v) for v in self.verdicts]
                 engine._suggest(self.verdicts)
+                engine.cause_hints(self.verdicts)   # the hourly re-check can move waterings in or out of no_trace
                 self.seasons = engine.seasons(self.verdicts, self.yields, engine.budgets(self.irrigation_raw))
                 self.fix = engine.fix_list(self.verdicts, self.checks, self.unlogged)
                 ov = engine.overview(self.verdicts, self.seasons)

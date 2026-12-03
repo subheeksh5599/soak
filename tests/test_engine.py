@@ -365,7 +365,7 @@ def test_fix_list_orders_repeated_no_trace_first():
     items = engine.fix_list(vs, checks, unlogged)
     assert [i["kind"] for i in items] == ["repeated_no_trace", "stuck", "unlogged_water"]
     assert items[0] == {"field": "A", "kind": "repeated_no_trace", "year": 2024, "count": 2, "m3": 25,
-                        "dates": ["2024-07-10", "2024-07-10"]}
+                        "dates": ["2024-07-10", "2024-07-10"], "hint": "sensor_works", "roots_same_season": 1}
     assert items[2]["count"] == 2
 
 
@@ -422,3 +422,51 @@ def test_threshold_env_vars_reach_rules(monkeypatch):
     assert (r.wet_cbar, r.dry_cbar, r.drop_cbar, r.drop_frac, r.max_cbar, r.at_limit_count) == \
         (12.0, 40.0, 5.0, 0.1, 180.0, 3)
     assert judge_t(tension_field(12, [12, 12, 12]), r).reason == "already_wet"
+
+
+# ---------------------------------------------------------------- no-sign next step
+
+
+@pytest.mark.parametrize("roots,nt,hint", [(1, 1, "sensor_works"), (3, 5, "sensor_works"),
+                                           (0, 2, "check_sensor_first"), (0, 7, "check_sensor_first"),
+                                           (0, 1, "unknown"), (0, 0, "unknown")])
+def test_no_sign_hint_rule(roots, nt, hint):
+    assert engine.no_sign_hint(roots, nt) == hint
+
+
+def test_cause_hints_sensor_works_same_field_and_season_only():
+    vs = [V("A", "no_trace", 10, n=1), V("A", "reached_roots", 10, n=2), V("A", "reached_roots", 10, n=3),
+          V("A", "reached_roots", 10, n=4, year=2023), V("B", "reached_roots", 10, n=5)]
+    engine.cause_hints(vs)
+    assert (vs[0].cause_hint, vs[0].roots_same_season) == ("sensor_works", 2)   # 2023 and field B not counted
+    assert vs[1].cause_hint is None and vs[1].roots_same_season is None
+
+
+def test_cause_hints_check_sensor_first_when_no_watering_reached_roots():
+    vs = [V("A", "no_trace", 10, n=1), V("A", "no_trace", 10, n=2), V("A", "not_needed", 10, n=3),
+          V("A", "reached_roots", 10, n=4, year=2023)]                           # other season: ignored
+    engine.cause_hints(vs)
+    assert [v.cause_hint for v in vs[:2]] == ["check_sensor_first"] * 2
+    assert vs[0].roots_same_season == 0
+
+
+def test_cause_hints_unknown_with_a_single_judged_watering():
+    vs = [V("A", "no_trace", 10, n=1), V("A", "no_sensor", 10, n=2), V("A", "not_needed", 10, n=3)]
+    engine.cause_hints(vs)
+    assert vs[0].cause_hint == "unknown"
+    assert vs[0].public()["cause_hint"] == "unknown" and "roots_same_season" in vs[0].public()
+
+
+def test_cause_hints_recomputed_after_a_verdict_changes():
+    vs = [V("A", "no_trace", 10, n=1), V("A", "no_trace", 10, n=2)]
+    engine.cause_hints(vs)
+    assert vs[0].cause_hint == "check_sensor_first"
+    vs[1] = V("A", "reached_roots", 10, n=2)                                     # e.g. the hourly re-check
+    engine.cause_hints(vs)
+    assert vs[0].cause_hint == "sensor_works"
+
+
+def test_overview_counts_no_sign_hints():
+    vs = sample_verdicts()
+    engine.cause_hints(vs)
+    assert engine.overview(vs, [])["no_sign_hints"] == {"sensor_works": 2, "check_sensor_first": 0, "unknown": 1}
