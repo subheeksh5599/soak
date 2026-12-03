@@ -247,7 +247,7 @@ The dashboard UI is built from shadcn components. Their MIT licence is in `dashb
 - **Allocations, not applied water.** "No sign in the soil" can mean the watering never happened, a valve failed, or one sensor in one spot missed it. Soak names all three and does not pick.
 - **Public rain is regional, not the field.** When a field's own gauge has no reading, Soak uses Open-Meteo rain at the prefecture's capital town. That is ERA5 reanalysis on a grid of about 10 km, so a local shower can be missed or a dry field credited with rain. Every rain figure names its source. 55 fields have no prefecture in the sensor API, so they get no public rain.
 - **Most waterings are not judged.** 5,001 of 7,260 have no usable readings around them or a sensor pinned at its limit.
-- **The thresholds are assumptions.** 10 cbar for wet, a 3 cbar and 20% fall for "reached", 199 cbar for the sensor ceiling and 5 mm of rain are common rules of thumb for Watermark sensors, not values calibrated on these fields. The tension thresholds are fixed in `app/engine.py`; only the rain threshold (`SOAK_RAIN_MM`) is an environment variable.
+- **The thresholds are assumptions.** 10 cbar for wet, a 3 cbar and 20% fall for "reached", 199 cbar for the sensor ceiling and 5 mm of rain are common rules of thumb for Watermark sensors, not values calibrated on these fields. All of them are environment variables (`SOAK_WET_CBAR`, `SOAK_DROP_CBAR`, `SOAK_DROP_FRAC`, `SOAK_MAX_CBAR`, `SOAK_RAIN_MM`, ...) and the active values are shown on the Data & checks page.
 - **One sensor per field.** Tension at one spot stands in for the whole field.
 - **The budget trusts the plan's own inputs.** ETc, effective rain, efficiency and area come from the irrigation records. Soak does the arithmetic; it does not check those inputs.
 - **Tests cover the rules, not the live pilot.** 121 unit tests check the verdict rules, the hourly re-check, the season budget, the number checker and rain sources on hand-built inputs. They do not prove the thresholds suit these fields.
@@ -309,6 +309,12 @@ Environment variables (from `app/config.py`). Endpoints and tokens come from the
 | `SOAK_PUBLIC_RAIN` | Public rain from Open-Meteo when a field's gauge has no reading. On by default; `0` turns it off |
 | `SOAK_PAGE_SIZE`, `SOAK_PAGING`, `SOAK_MAX_PAGES`, `SOAK_TIMEOUT_S` | Paging and timeouts |
 | `SOAK_RISE_POINTS`, `SOAK_RAIN_MM`, `SOAK_WINDOW_AFTER_H`, `SOAK_WINDOW_BEFORE_H`, `SOAK_STUCK_HOURS` | Verdict settings |
+| `SOAK_WET_CBAR` | Already wet at or below this tension, watering not needed. Default `10` |
+| `SOAK_DRY_CBAR` | Dry at or above this tension. Default `30` |
+| `SOAK_DROP_CBAR` | Smallest tension fall (cbar) that counts as reaching the roots. Default `3` |
+| `SOAK_DROP_FRAC` | Smallest tension fall as a share of the reading before. Default `0.20` |
+| `SOAK_MAX_CBAR` | Watermark limit; readings at or above it are pinned. Default `199` |
+| `SOAK_AT_LIMIT_COUNT` | Root-zone days at the limit before the sensor is flagged. Default `7` |
 | `SOAK_SENSOR_YEARS`, `SOAK_SEASON_FROM`, `SOAK_SEASON_TO` | Which seasons to read |
 | `SOAK_RAIN_DAILY_MEAN`, `SOAK_HOURLY_REFINE`, `SOAK_REFINE_WORKERS` | Rain scaling, hourly re-check on/off, its parallel requests |
 | `SOAK_FIELD_MAP` | Optional field-name overrides, JSON |

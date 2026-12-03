@@ -30,6 +30,13 @@ soakcomponent1:
     SOAK_WINDOW_AFTER_H: "48"
     SOAK_WINDOW_BEFORE_H: "24"
     SOAK_STUCK_HOURS: "12"
+    # Watermark soil water tension thresholds (cbar, lower = wetter)
+    SOAK_WET_CBAR: "10"
+    SOAK_DRY_CBAR: "30"
+    SOAK_DROP_CBAR: "3"
+    SOAK_DROP_FRAC: "0.20"
+    SOAK_MAX_CBAR: "199"
+    SOAK_AT_LIMIT_COUNT: "7"
     SOAK_LANG: "en"
     # Public rain (Open-Meteo archive at the prefecture capital) when a field has no rain gauge reading
     SOAK_PUBLIC_RAIN: "1"
