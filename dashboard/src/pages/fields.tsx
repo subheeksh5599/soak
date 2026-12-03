@@ -69,8 +69,10 @@ function FieldView({ field, watering }: { field: string; watering?: string }) {
     api<FieldDetail>(`/field/${encodeURIComponent(field)}?lang=${lang}`)
       .then((d) => {
         setData(d)
-        const ys = [...new Set(d.verdicts.filter((v) => v.verdict !== "no_sensor").map((v) => v.year))].sort()
-        setYear((y) => y ?? ys.at(-1) ?? d.verdicts.at(-1)?.year ?? null)
+        const judged = new Map<number, number>()
+        for (const v of d.verdicts) if (v.verdict !== "no_sensor") judged.set(v.year, (judged.get(v.year) ?? 0) + 1)
+        const best = [...judged.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0]
+        setYear((y) => y ?? best ?? d.verdicts.at(-1)?.year ?? null)
       })
       .catch((e) => setErr(String(e)))
   }, [field, lang])
@@ -89,6 +91,10 @@ function FieldView({ field, watering }: { field: string; watering?: string }) {
         row[d] = val
         m.set(day, row)
       }
+    for (const v of data.verdicts) {
+      if (year && v.year !== year) continue
+      if (!m.has(v.date)) m.set(v.date, { day: v.date })
+    }
     for (const [day, mm] of data.series.rain) {
       if (year && !day.startsWith(String(year))) continue
       const row = m.get(day) ?? { day }

@@ -9,3 +9,6 @@ dashboard/node_modules/
 IDEA.md
 RESEARCH.md
 PLAN.md
+.DS_Store
+landing/reskin.py
+landing/build.py
