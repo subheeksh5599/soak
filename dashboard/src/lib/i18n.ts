@@ -625,7 +625,7 @@ const ro: Partial<Record<Key, string>> = {
   "nav.group": "Pilot grecesc · DS2",
   "nav.back": "Înapoi la site",
   "nav.home": "Pagina principală Soak",
-  "header.live": "Live prin DS2 Connector · {rows|de} înregistrări",
+  "header.live": "În direct prin DS2 Connector · {rows|de} înregistrări",
   "header.refine": " · reverificare orară {pct}%",
   "header.error": "Eroare Connector",
   "header.loading": "Se citește din DS2 Connector…",
