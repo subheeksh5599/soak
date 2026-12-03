@@ -36,7 +36,7 @@ Keep `image.tag` in the template equal to `appVersion` in `Chart.yaml`.
 ```bash
 cd ~/soak/chart
 helm lint soak
-cd soak && zip -r ../soak-chart.zip . && cd ..
+zip -r soak-1.0.0.zip soak -x '*.DS_Store'   # the zip must contain the soak/ folder
 ```
 
 Publish it as an on-premise asset in the DS2 Module Marketplace.

@@ -279,7 +279,7 @@ class State:
             self.fix = engine.fix_list(verdicts, checks, unlogged)
             self.overview = engine.overview(verdicts, seasons)
             self.overview["readings"] = len(readings)
-            self.overview["sensor_fields"] = len([f for f, d in fields.items() if d.soil])
+            self.overview["sensor_fields"] = len([f for f, d in fields.items() if d.soil or d.tension is not None])
             self.overview["duplicates"] = len(self.dups)
 
     def _attach_public_rain(self, fields: dict) -> None:

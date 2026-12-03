@@ -2,7 +2,10 @@
 #
 # soakcomponent1 is passed as-is into the ds2modulebase4 values of the HelmRelease.
 # Everything under soakcomponent1.config becomes a plain env variable (ConfigMap).
-# Do not put tokens here. Tokens go in the Secret below.
+# Tokens: preferably set them in secret.data below. They are also accepted here
+# (the template's documented path) if the deployer can only set config values;
+# a token set here is not overridden, because empty secret keys are not rendered.
+# Never commit real token values.
 soakcomponent1:
   config:
     # Dataset endpoints from the DS2 Local Catalog (API Access Details).
@@ -27,7 +30,9 @@ soakcomponent1:
     SOAK_WINDOW_AFTER_H: "48"
     SOAK_WINDOW_BEFORE_H: "24"
     SOAK_STUCK_HOURS: "12"
-    SOAK_LANG: "el"
+    SOAK_LANG: "en"
+    # Public rain (Open-Meteo archive at the prefecture capital) when a field has no rain gauge reading
+    SOAK_PUBLIC_RAIN: "1"
     # Optional language model. Leave empty to use built-in text templates.
     LLM_BASE_URL: ""
     LLM_MODEL: ""

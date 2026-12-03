@@ -63,7 +63,7 @@ spec:
       env: true
     image:
       name: soak
-      tag: {{ .Chart.AppVersion | quote }}
+      tag: "1.0.0"
     service:
       port: 8080
     module:
