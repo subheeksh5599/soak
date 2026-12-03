@@ -3,16 +3,20 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Empty } from "@/components/verdict"
 import { api, fmt, useStore, type SourceReport } from "@/lib/api"
 import { NotReady } from "./overview"
+import { useT } from "@/lib/i18n"
 
-const NAMES: Record<string, string> = {
-  irrigation: "Greek Irrigation Data",
-  sensors: "Greek Soil and Weather Sensor Data",
-  yields: "Greek Crop Yield Data",
-  weather: "Weather (optional)",
+type T = ReturnType<typeof useT>["t"]
+
+/** Rule values come from the backend in English ("10 cbar or less"); render them in the UI language. */
+function ruleValue(v: string | number, t: T): string {
+  if (typeof v === "number") return fmt(v, 2)
+  if (/^Watermark soil water tension/.test(v)) return t("rv.sensor")
+  return v.replace(/ or less\b/, ` ${t("rv.or_less")}`).replace(/ or more\b/, ` ${t("rv.or_more")}`).replace(/ and /, ` ${t("rv.and")} `)
 }
 
 export function DataPage() {
   const { status, overview } = useStore()
+  const { t } = useT()
   const [open, setOpen] = useState<string | null>(null)
   const [raw, setRaw] = useState<SourceReport | null>(null)
   useEffect(() => {
@@ -26,20 +30,18 @@ export function DataPage() {
     <div className="grid gap-4">
       <Card>
         <CardHeader>
-          <CardTitle>Data through the DS2 Connector</CardTitle>
-          <CardDescription>
-            Every dataset is read on start-up from its Connector endpoint with its own access token. Nothing is stored on disk.
-          </CardDescription>
+          <CardTitle>{t("d.title")}</CardTitle>
+          <CardDescription>{t("d.desc")}</CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="text-xs text-muted-foreground">
               <tr className="border-b text-left">
-                <th className="py-2">Dataset</th>
-                <th>Status</th>
-                <th className="text-right">Records</th>
-                <th className="text-right">Pages</th>
-                <th className="text-right">Seconds</th>
+                <th className="py-2">{t("th.dataset")}</th>
+                <th>{t("th.status")}</th>
+                <th className="text-right">{t("th.records")}</th>
+                <th className="text-right">{t("th.pages")}</th>
+                <th className="text-right">{t("th.seconds")}</th>
                 <th />
               </tr>
             </thead>
@@ -48,9 +50,9 @@ export function DataPage() {
                 const r = status.sources[k]
                 return (
                   <tr key={k} className="border-b last:border-0">
-                    <td className="py-2 font-medium">{NAMES[k] ?? k}</td>
+                    <td className="py-2 font-medium">{t(`ds.${k}`)}</td>
                     <td className={r && !r.ok ? "text-red-600" : ""}>
-                      {!configured ? "not configured" : !r ? "waiting" : r.ok ? (r.truncated ? "ok (page limit)" : "ok") : r.error}
+                      {!configured ? t("src.notConfigured") : !r ? t("src.waiting") : r.ok ? (r.truncated ? t("d.okLimit") : t("d.ok")) : r.error}
                     </td>
                     <td className="text-right">{r ? fmt(r.rows) : "—"}</td>
                     <td className="text-right">{r ? r.pages : "—"}</td>
@@ -58,7 +60,7 @@ export function DataPage() {
                     <td className="text-right">
                       {r?.ok && (
                         <button onClick={() => setOpen(open === k ? null : k)} className="text-xs underline underline-offset-2">
-                          {open === k ? "Hide" : "Raw records"}
+                          {open === k ? t("d.hide") : t("d.raw")}
                         </button>
                       )}
                     </td>
@@ -70,11 +72,11 @@ export function DataPage() {
           {open && (
             <div className="mt-3">
               <p className="mb-1 text-xs text-muted-foreground">
-                First records of {NAMES[open]} exactly as the Connector returned them
+                {t("d.firstRecords", { name: t(`ds.${open}`) })}
                 {raw?.endpoint ? ` · ${raw.endpoint}` : ""}
               </p>
               <pre className="num max-h-80 overflow-auto rounded-md bg-muted p-3 text-xs">
-                {raw ? JSON.stringify(raw.sample, null, 2) : "Loading…"}
+                {raw ? JSON.stringify(raw.sample, null, 2) : t("d.loading")}
               </pre>
             </div>
           )}
@@ -84,37 +86,37 @@ export function DataPage() {
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Rules Soak uses</CardTitle>
-            <CardDescription>Plain rules decide every verdict. The language model only words the sentence.</CardDescription>
+            <CardTitle>{t("d.rules")}</CardTitle>
+            <CardDescription>{t("d.rulesDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-1 text-sm">
             {Object.entries(status.rules).map(([k, v]) => (
               <div key={k} className="flex justify-between gap-3 border-b py-1 last:border-0">
-                <span className="text-muted-foreground">{k.replaceAll("_", " ")}</span>
-                <span className="num text-right font-medium">{String(v)}</span>
+                <span className="text-muted-foreground">{t(`rule.${k}`) === `rule.${k}` ? k.replaceAll("_", " ") : t(`rule.${k}`)}</span>
+                <span className="num text-right font-medium">{ruleValue(v, t)}</span>
               </div>
             ))}
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Coverage and quality</CardTitle>
+            <CardTitle>{t("d.coverage")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-1 text-sm">
             {overview ? (
               <>
-                <Line k="Waterings logged" v={fmt(overview.overview.waterings_logged)} />
-                <Line k="With soil readings to judge them" v={fmt(overview.overview.waterings_judged)} />
-                <Line k="Fields with logged waterings" v={fmt(overview.overview.fields)} />
-                <Line k="Fields with soil sensors" v={fmt(overview.overview.sensor_fields)} />
-                <Line k="Duplicate log rows" v={fmt(overview.overview.duplicates)} />
+                <Line k={t("ov.logged")} v={fmt(overview.overview.waterings_logged)} />
+                <Line k={t("d.withSoil")} v={fmt(overview.overview.waterings_judged)} />
+                <Line k={t("d.fieldsLogged")} v={fmt(overview.overview.fields)} />
+                <Line k={t("d.fieldsSensors")} v={fmt(overview.overview.sensor_fields)} />
+                <Line k={t("d.dups")} v={fmt(overview.overview.duplicates)} />
                 <Line
-                  k="Language model"
-                  v={status.writer.enabled ? `${status.writer.model} · ${status.writer.accepted} accepted · ${status.writer.rejected} rejected` : "off (ready-written sentences)"}
+                  k={t("d.llm")}
+                  v={status.writer.enabled ? t("d.llmOn", { model: status.writer.model ?? "", acc: status.writer.accepted, rej: status.writer.rejected }) : t("d.llmOff")}
                 />
               </>
             ) : (
-              <Empty>Loads once the data is in.</Empty>
+              <Empty>{t("d.loadsOnce")}</Empty>
             )}
           </CardContent>
         </Card>

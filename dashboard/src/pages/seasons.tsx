@@ -5,9 +5,11 @@ import { Empty } from "@/components/verdict"
 import { fmt, useStore } from "@/lib/api"
 import { href } from "@/lib/router"
 import { NotReady } from "./overview"
+import { useT } from "@/lib/i18n"
 
 export function SeasonsPage() {
   const { status, seasons } = useStore()
+  const { t, crop } = useT()
   const years = useMemo(() => [...new Set((seasons ?? []).map((s) => s.year))].sort(), [seasons])
   const [year, setYear] = useState<number | null>(null)
   const y = year ?? years.at(-1) ?? null
@@ -26,8 +28,8 @@ export function SeasonsPage() {
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle>Water against harvest, field by field</CardTitle>
-              <CardDescription>m³ of water per stremma (1 stremma = 1,000 m²) against kg harvested per stremma</CardDescription>
+              <CardTitle>{t("sn.title")}</CardTitle>
+              <CardDescription>{t("sn.desc")}</CardDescription>
             </div>
             <div className="flex flex-wrap gap-1">
               {years.map((yy) => (
@@ -48,9 +50,9 @@ export function SeasonsPage() {
               <ResponsiveContainer>
                 <ScatterChart margin={{ left: 0, right: 16, top: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis type="number" dataKey="m3_per_stremma" name="Water" unit=" m³/str" tick={{ fontSize: 11 }} />
-                  <YAxis type="number" dataKey="yield_per_stremma_kg" name="Yield" unit=" kg/str" tick={{ fontSize: 11 }} />
-                  <ZAxis type="number" dataKey="m3_wasted" range={[40, 400]} name="Did nothing (m³)" />
+                  <XAxis type="number" dataKey="m3_per_stremma" name={t("sn.water")} unit={` m³/${t("sn.str")}`} tick={{ fontSize: 11 }} />
+                  <YAxis type="number" dataKey="yield_per_stremma_kg" name={t("sn.yield")} unit={` kg/${t("sn.str")}`} tick={{ fontSize: 11 }} />
+                  <ZAxis type="number" dataKey="m3_wasted" range={[40, 400]} name={t("sn.didNothing")} />
                   <Tooltip
                     contentStyle={{ fontSize: 12 }}
                     formatter={(v: unknown, n: unknown) => [fmt(Number(v), 1), String(n)]}
@@ -61,31 +63,31 @@ export function SeasonsPage() {
               </ResponsiveContainer>
             </div>
           ) : (
-            <Empty>No fields with both water and yield for this season.</Empty>
+            <Empty>{t("sn.empty")}</Empty>
           )}
-          <p className="mt-2 text-xs text-muted-foreground">Bigger dots: more water that did nothing measurable.</p>
+          <p className="mt-2 text-xs text-muted-foreground">{t("sn.dots")}</p>
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Season {y}</CardTitle>
-          <CardDescription>Sorted by how far the allocation went over the crop's need (the plan's own ETc, effective rain and efficiency)</CardDescription>
+          <CardTitle>{t("s.title", { year: String(y ?? "") })}</CardTitle>
+          <CardDescription>{t("sn.sorted")}</CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <thead className="text-xs text-muted-foreground">
               <tr className="border-b text-left">
-                <th className="py-2">Field</th>
-                <th>Crop</th>
-                <th className="text-right">Waterings</th>
-                <th className="text-right">Water m³</th>
-                <th className="text-right">Crop needed m³</th>
-                <th className="text-right">Over need</th>
-                <th className="text-right">No sign / not needed m³</th>
-                <th className="text-right">m³ / stremma</th>
-                <th className="text-right">kg / stremma</th>
+                <th className="py-2">{t("th.field")}</th>
+                <th>{t("th.crop")}</th>
+                <th className="text-right">{t("th.waterings")}</th>
+                <th className="text-right">{t("th.water")}</th>
+                <th className="text-right">{t("th.need")}</th>
+                <th className="text-right">{t("th.over")}</th>
+                <th className="text-right">{t("th.wasted")}</th>
+                <th className="text-right">m³ / {t("sn.str")}</th>
+                <th className="text-right">kg / {t("sn.str")}</th>
                 <th className="text-right">kg / m³</th>
-                <th className="text-right">Rank in crop</th>
+                <th className="text-right">{t("th.rank")}</th>
               </tr>
             </thead>
             <tbody className="num">
@@ -96,7 +98,7 @@ export function SeasonsPage() {
                       {r.label ?? r.field}
                     </a>
                   </td>
-                  <td>{r.crop || "—"}</td>
+                  <td>{crop(r.crop) || "—"}</td>
                   <td className="text-right">{r.waterings}</td>
                   <td className="text-right">{fmt(r.m3_total)}</td>
                   <td className="text-right">{fmt(r.budget?.need_m3)}</td>

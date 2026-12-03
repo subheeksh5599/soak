@@ -1,14 +1,17 @@
 import { VERDICT_COLOR, type VerdictKey } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { useT } from "@/lib/i18n"
 
-export function VerdictChip({ v, label, className }: { v: VerdictKey; label: string; className?: string }) {
+/** Label always comes from the UI language, so chips never disagree with the surrounding text. */
+export function VerdictChip({ v, className }: { v: VerdictKey; label?: string; className?: string }) {
+  const { verdict } = useT()
   return (
     <span
       className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium", className)}
       style={{ color: VERDICT_COLOR[v], background: `color-mix(in srgb, ${VERDICT_COLOR[v]} 12%, transparent)` }}
     >
       <span className="size-1.5 rounded-full" style={{ background: VERDICT_COLOR[v] }} />
-      {label}
+      {verdict(v)}
     </span>
   )
 }

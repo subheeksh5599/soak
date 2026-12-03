@@ -2,10 +2,10 @@ import { create } from "zustand"
 
 export type Lang = "el" | "sl" | "ro" | "en"
 export const LANGS: { value: Lang; label: string }[] = [
+  { value: "en", label: "English" },
   { value: "el", label: "Ελληνικά" },
   { value: "sl", label: "Slovenščina" },
   { value: "ro", label: "Română" },
-  { value: "en", label: "English" },
 ]
 
 export type VerdictKey = "reached_roots" | "not_needed" | "shallow" | "too_deep" | "no_trace" | "no_sensor"
@@ -212,12 +212,25 @@ interface Store {
   reload: () => Promise<void>
 }
 
+function initialLang(): Lang {
+  let saved: string | null = null
+  try {
+    saved = localStorage.getItem("soak.lang")
+  } catch {
+    saved = null
+  }
+  const lang: Lang = LANGS.some((l) => l.value === saved) ? (saved as Lang) : "en"
+  document.documentElement.lang = lang
+  return lang
+}
+
 export const useStore = create<Store>((set, get) => ({
-  lang: (localStorage.getItem("soak.lang") as Lang) || "el",
+  lang: initialLang(),
   setLang: (l) => {
     localStorage.setItem("soak.lang", l)
+    document.documentElement.lang = l
     set({ lang: l })
-    get().loadReady()
+    if (get().status?.status === "ready") get().loadReady().catch(() => {})
   },
   status: null,
   statusError: "",
@@ -241,7 +254,8 @@ export const useStore = create<Store>((set, get) => ({
       api<FieldRow[]>("/fields"),
       api<Season[]>("/seasons"),
     ])
-    set({ overview, fields, seasons })
+    // A newer language switch may have started another load; keep only the latest.
+    if (get().lang === lang) set({ overview, fields, seasons })
   },
   reload: async () => {
     await api("/refresh", { method: "POST" })
@@ -265,4 +279,6 @@ export function startPolling() {
 export const fmt = (x: number | null | undefined, digits = 0) =>
   x === null || x === undefined || Number.isNaN(x)
     ? "—"
-    : x.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: 0 })
+    : x.toLocaleString(NUM_LOCALE[useStore.getState().lang], { maximumFractionDigits: digits, minimumFractionDigits: 0 })
+
+const NUM_LOCALE: Record<Lang, string> = { en: "en-US", el: "el-GR", sl: "sl-SI", ro: "ro-RO" }

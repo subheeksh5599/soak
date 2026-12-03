@@ -18,7 +18,13 @@ export default function App() {
       <AppSidebar route={route} />
       <SidebarInset>
         <SiteHeader page={route.page} />
-        <main className="mx-auto w-full max-w-7xl p-4 md:p-6">
+        <main
+          className={
+            route.page === "ask"
+              ? "flex h-[calc(100svh-3.5rem)] w-full min-h-0 flex-col"
+              : "mx-auto w-full max-w-7xl p-4 md:p-6"
+          }
+        >
           {route.page === "overview" && <OverviewPage />}
           {route.page === "fields" && <FieldsPage field={route.field} watering={route.watering} />}
           {route.page === "seasons" && <SeasonsPage />}

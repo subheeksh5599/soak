@@ -3,17 +3,11 @@ import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
 import { LANGS, useStore, type Lang } from "@/lib/api"
-
-const TITLES: Record<string, string> = {
-  overview: "Overview",
-  fields: "Fields & waterings",
-  seasons: "Season card",
-  ask: "Ask",
-  data: "Data & checks",
-}
+import { useT } from "@/lib/i18n"
 
 export function SiteHeader({ page }: { page: string }) {
   const { status, lang, setLang, reload } = useStore()
+  const { t } = useT()
   const st = status?.status
   const sources = status ? Object.values(status.sources) : []
   const rows = sources.reduce((a, s) => a + (s.rows || 0), 0)
@@ -21,7 +15,7 @@ export function SiteHeader({ page }: { page: string }) {
     <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/90 px-4 backdrop-blur">
       <SidebarTrigger className="-ms-1" />
       <Separator orientation="vertical" className="mx-1 h-4" />
-      <h1 className="text-sm font-medium">{TITLES[page]}</h1>
+      <h1 className="text-sm font-medium">{t(`nav.${page}`)}</h1>
       <div className="ms-auto flex items-center gap-2">
         <span className="hidden items-center gap-1.5 text-xs text-muted-foreground md:flex">
           <span
@@ -31,17 +25,20 @@ export function SiteHeader({ page }: { page: string }) {
             }
           />
           {st === "ready"
-            ? `Live via DS2 Connector · ${rows.toLocaleString("en-US")} records${status?.refine?.status === "running" ? ` · hourly re-check ${Math.round((status.refine.done / Math.max(1, status.refine.total)) * 100)}%` : ""}`
+            ? t("header.live", { rows }) +
+              (status?.refine?.status === "running"
+                ? t("header.refine", { pct: Math.round((status.refine.done / Math.max(1, status.refine.total)) * 100) })
+                : "")
             : st === "error"
-              ? "Connector error"
+              ? t("header.error")
               : st === "loading"
-                ? "Reading from the DS2 Connector…"
+                ? t("header.loading")
                 : st === "unconfigured"
-                  ? "Connector endpoints not set"
-                  : "Not loaded"}
+                  ? t("header.unconfigured")
+                  : t("header.notLoaded")}
         </span>
         <select
-          aria-label="Language"
+          aria-label={t("header.language")}
           value={lang}
           onChange={(e) => setLang(e.target.value as Lang)}
           className="h-8 rounded-lg border border-input bg-background px-2 text-sm"
@@ -54,7 +51,7 @@ export function SiteHeader({ page }: { page: string }) {
         </select>
         <Button variant="outline" size="sm" onClick={() => reload()} disabled={st === "loading"}>
           <RefreshCw className={st === "loading" ? "animate-spin" : ""} />
-          <span className="hidden sm:inline">Reload data</span>
+          <span className="hidden sm:inline">{t("header.reload")}</span>
         </Button>
       </div>
     </header>

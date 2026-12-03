@@ -6,18 +6,21 @@ import { Empty, VerdictChip } from "@/components/verdict"
 import { api, fmt, useStore, VERDICT_COLOR, type FieldDetail, type WateringDetail } from "@/lib/api"
 import { go, href } from "@/lib/router"
 import { NotReady, fixText } from "./overview"
+import { useT } from "@/lib/i18n"
 
 const DEPTH_COLORS = ["#0891b2", "#2563eb", "#7c3aed", "#db2777", "#ea580c"]
 
 export function FieldsPage({ field, watering }: { field?: string; watering?: string }) {
   const { status, fields } = useStore()
+  const { t, crop } = useT()
   const [q, setQ] = useState("")
   const list = useMemo(
     () =>
       (fields ?? [])
-        .filter((f) => `${f.label} ${f.crop ?? ""} ${f.field}`.toLowerCase().includes(q.toLowerCase()))
+        .filter((f) => `${f.label} ${f.crop ?? ""} ${crop(f.crop)} ${f.field}`.toLowerCase().includes(q.toLowerCase()))
         .sort((a, b) => b.judged - a.judged || a.label.localeCompare(b.label)),
-    [fields, q],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fields, q, crop],
   )
   useEffect(() => {
     if (!field && list.length) go({ page: "fields", field: list[0].field })
@@ -27,8 +30,8 @@ export function FieldsPage({ field, watering }: { field?: string; watering?: str
     <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
       <Card className="lg:sticky lg:top-18 lg:max-h-[calc(100svh-6rem)] lg:self-start lg:overflow-hidden">
         <CardHeader className="pb-2">
-          <CardTitle>Fields</CardTitle>
-          <Input placeholder="Search field or crop" value={q} onChange={(e) => setQ(e.target.value)} />
+          <CardTitle>{t("f.title")}</CardTitle>
+          <Input placeholder={t("f.search")} value={q} onChange={(e) => setQ(e.target.value)} />
         </CardHeader>
         <CardContent className="max-h-96 overflow-y-auto overscroll-contain lg:max-h-[calc(100svh-14rem)]">
           <div className="grid gap-1">
@@ -43,7 +46,7 @@ export function FieldsPage({ field, watering }: { field?: string; watering?: str
               >
                 <span className="truncate">
                   {f.label}
-                  {f.crop && <span className="ms-1.5 text-xs text-muted-foreground">{f.crop.replaceAll("_", " ")}</span>}
+                  {f.crop && <span className="ms-1.5 text-xs text-muted-foreground">{crop(f.crop)}</span>}
                 </span>
                 <span className="num text-xs text-muted-foreground">
                   {f.judged}/{f.waterings}
@@ -54,13 +57,14 @@ export function FieldsPage({ field, watering }: { field?: string; watering?: str
           </div>
         </CardContent>
       </Card>
-      {field ? <FieldView key={field} field={field} watering={watering} /> : <Empty>Pick a field.</Empty>}
+      {field ? <FieldView key={field} field={field} watering={watering} /> : <Empty>{t("f.pick")}</Empty>}
     </div>
   )
 }
 
 function FieldView({ field, watering }: { field: string; watering?: string }) {
   const { lang } = useStore()
+  const { t, crop } = useT()
   const [data, setData] = useState<FieldDetail | null>(null)
   const [err, setErr] = useState("")
   const [year, setYear] = useState<number | null>(null)
@@ -105,7 +109,7 @@ function FieldView({ field, watering }: { field: string; watering?: string }) {
   }, [data, depths, year])
 
   if (err) return <Empty>{err}</Empty>
-  if (!data) return <Empty>Reading field {field}…</Empty>
+  if (!data) return <Empty>{t("f.reading", { field })}</Empty>
   const season = data.seasons.find((s) => s.year === year)
   const tension = data.series.unit === "cbar"
   return (
@@ -115,12 +119,12 @@ function FieldView({ field, watering }: { field: string; watering?: string }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle>
-                Field {data.label}
-                {data.crop && <span className="ms-2 text-sm font-normal text-muted-foreground">{data.crop.replaceAll("_", " ")}{data.crop_local ? ` · ${data.crop_local}` : ""}</span>}
+                {t("field", { label: data.label })}
+                {data.crop && <span className="ms-2 text-sm font-normal text-muted-foreground">{crop(data.crop)}</span>}
               </CardTitle>
               <CardDescription>
-                {tension ? "Watermark soil water tension sensor (lower = wetter)" : depths.length ? `Soil sensors at ${depths.join(", ")}` : "No soil sensor on this field"}
-                {season?.area_stremma ? ` · ${fmt(season.area_stremma, 1)} stremma` : ""}
+                {tension ? t("f.tension") : depths.length ? t("f.sensorsAt", { depths: depths.join(", ") }) : t("f.noSensor")}
+                {season?.area_stremma ? ` · ${t("f.stremma", { n: fmt(season.area_stremma, 1) })}` : ""}
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-1">
@@ -146,18 +150,18 @@ function FieldView({ field, watering }: { field: string; watering?: string }) {
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="day" tick={{ fontSize: 11 }} minTickGap={40} />
                   <YAxis yAxisId="soil" tick={{ fontSize: 11 }} unit={isTension ? "" : "%"} domain={isTension ? [0, 200] : ["auto", "auto"]} reversed={isTension} />
-                  {isTension && <ReferenceLine yAxisId="soil" y={10} stroke="#16a34a" strokeDasharray="4 4" label={{ value: "wet", fontSize: 10, position: "insideTopLeft" }} />}
-                  {isTension && <ReferenceLine yAxisId="soil" y={30} stroke="#d97706" strokeDasharray="4 4" label={{ value: "time to water", fontSize: 10, position: "insideTopLeft" }} />}
+                  {isTension && <ReferenceLine yAxisId="soil" y={10} stroke="#16a34a" strokeDasharray="4 4" label={{ value: t("chart.wet"), fontSize: 10, position: "insideTopLeft" }} />}
+                  {isTension && <ReferenceLine yAxisId="soil" y={30} stroke="#d97706" strokeDasharray="4 4" label={{ value: t("chart.timeToWater"), fontSize: 10, position: "insideTopLeft" }} />}
                   <YAxis yAxisId="rain" orientation="right" hide />
                   <Tooltip contentStyle={{ fontSize: 12 }} />
-                  <Bar yAxisId="rain" dataKey="rain" name="Rain (mm)" fill="#93c5fd" barSize={4} />
+                  <Bar yAxisId="rain" dataKey="rain" name={t("chart.rain")} fill="#93c5fd" barSize={4} />
                   {depths.map((d, i) => (
                     <Line
                       key={d}
                       yAxisId="soil"
                       type="monotone"
                       dataKey={d}
-                      name={d === "tension" ? "Soil tension (cbar)" : `Soil ${d}`}
+                      name={d === "tension" ? t("chart.tension") : t("chart.soil", { depth: d })}
                       stroke={DEPTH_COLORS[i % DEPTH_COLORS.length]}
                       dot={false}
                       strokeWidth={1.6}
@@ -178,12 +182,10 @@ function FieldView({ field, watering }: { field: string; watering?: string }) {
               </ResponsiveContainer>
             </div>
           ) : (
-            <Empty>No soil readings for this season.</Empty>
+            <Empty>{t("f.noReadings")}</Empty>
           )}
           <p className="mt-2 text-xs text-muted-foreground">
-            {isTension
-              ? "Line: daily soil water tension, drawn upside down so wetter soil sits higher. Vertical marks: planned waterings, coloured by verdict. Bars: rain."
-              : "Lines: daily soil moisture per depth. Vertical marks: logged waterings, coloured by verdict. Bars: rain."}
+            {isTension ? t("f.captionTension") : t("f.captionMoisture")}
           </p>
         </CardContent>
       </Card>
@@ -193,11 +195,11 @@ function FieldView({ field, watering }: { field: string; watering?: string }) {
       <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
         <Card>
           <CardHeader>
-            <CardTitle>Waterings in {year}</CardTitle>
-            <CardDescription>{vs.length} logged · click one for the evidence</CardDescription>
+            <CardTitle>{t("f.wateringsIn", { year: String(year ?? "") })}</CardTitle>
+            <CardDescription>{t("f.wateringsCount", { n: vs.length })}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2">
-            {vs.length === 0 && <Empty>No logged waterings this season.</Empty>}
+            {vs.length === 0 && <Empty>{t("f.noWaterings")}</Empty>}
             {vs.map((v) => (
               <a
                 key={v.id}
@@ -207,7 +209,7 @@ function FieldView({ field, watering }: { field: string; watering?: string }) {
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="num font-medium">{v.date}</span>
                   {v.m3 !== null && <span className="num text-muted-foreground">{fmt(v.m3, 1)} m³</span>}
-                  <VerdictChip v={v.verdict} label={v.label ?? v.verdict} className="ms-auto" />
+                  <VerdictChip v={v.verdict} className="ms-auto" />
                 </div>
                 <p className="text-sm text-muted-foreground">{v.sentence}</p>
               </a>
@@ -218,24 +220,24 @@ function FieldView({ field, watering }: { field: string; watering?: string }) {
           {season && (
             <Card>
               <CardHeader>
-                <CardTitle>Season {season.year}</CardTitle>
+                <CardTitle>{t("s.title", { year: String(season.year) })}</CardTitle>
               </CardHeader>
               <CardContent className="grid gap-1 text-sm">
                 {season.budget?.need_m3 != null && (
                   <>
-                    <Row k="Crop needed (plan's own numbers)" v={`${fmt(season.budget.need_m3)} m³`} />
-                    <Row k="Allocated" v={`${fmt(season.budget.allocated_m3)} m³ (${(season.budget.over_pct ?? 0) > 0 ? "+" : ""}${fmt(season.budget.over_pct)}%)`} />
+                    <Row k={t("s.need")} v={`${fmt(season.budget.need_m3)} m³`} />
+                    <Row k={t("s.allocated")} v={`${fmt(season.budget.allocated_m3)} m³ (${(season.budget.over_pct ?? 0) > 0 ? "+" : ""}${fmt(season.budget.over_pct)}%)`} />
                   </>
                 )}
-                <Row k="Water logged" v={`${fmt(season.m3_total)} m³`} />
-                <Row k="Not needed or no sign in soil" v={`${fmt(season.m3_wasted)} m³`} />
-                <Row k="Water per stremma" v={season.m3_per_stremma !== null ? `${fmt(season.m3_per_stremma, 1)} m³` : "—"} />
-                <Row k="Yield per stremma" v={season.yield_per_stremma_kg !== null ? `${fmt(season.yield_per_stremma_kg)} kg` : "—"} />
-                <Row k="Yield per m³ of water" v={season.kg_per_m3 !== null ? `${fmt(season.kg_per_m3, 2)} kg` : "—"} />
+                <Row k={t("s.logged")} v={`${fmt(season.m3_total)} m³`} />
+                <Row k={t("s.wasted")} v={`${fmt(season.m3_wasted)} m³`} />
+                <Row k={t("s.perStremma")} v={season.m3_per_stremma !== null ? `${fmt(season.m3_per_stremma, 1)} m³` : "—"} />
+                <Row k={t("s.yieldPerStremma")} v={season.yield_per_stremma_kg !== null ? `${fmt(season.yield_per_stremma_kg)} kg` : "—"} />
+                <Row k={t("s.yieldPerM3")} v={season.kg_per_m3 !== null ? `${fmt(season.kg_per_m3, 2)} kg` : "—"} />
                 {season.peer_rank && (
                   <Row
-                    k={`Rank among ${season.crop} fields`}
-                    v={`${season.peer_rank} of ${season.peer_count} (median ${fmt(season.peer_median_kg_per_m3, 2)} kg/m³)`}
+                    k={t("s.rank", { crop: crop(season.crop) })}
+                    v={t("s.rankValue", { rank: season.peer_rank, count: season.peer_count, median: fmt(season.peer_median_kg_per_m3, 2) })}
                   />
                 )}
               </CardContent>
@@ -244,17 +246,14 @@ function FieldView({ field, watering }: { field: string; watering?: string }) {
           {(data.checks.length > 0 || data.unlogged.length > 0) && (
             <Card>
               <CardHeader>
-                <CardTitle>Data checks</CardTitle>
+                <CardTitle>{t("f.checks")}</CardTitle>
               </CardHeader>
               <CardContent className="grid gap-2 text-sm">
                 {data.checks.map((c, i) => (
-                  <p key={i}>{fixText(c)}</p>
+                  <p key={i}>{fixText(c, t)}</p>
                 ))}
                 {data.unlogged.length > 0 && (
-                  <p>
-                    {data.unlogged.length} days the soil got wetter with no logged watering and no rain (first:{" "}
-                    {data.unlogged[0].date}).
-                  </p>
+                  <p>{t("f.unlogged", { n: data.unlogged.length, date: data.unlogged[0].date })}</p>
                 )}
               </CardContent>
             </Card>
@@ -276,6 +275,7 @@ function Row({ k, v }: { k: string; v: string }) {
 
 function WateringCard({ id }: { id: string }) {
   const { lang } = useStore()
+  const { t } = useT()
   const [d, setD] = useState<WateringDetail | null>(null)
   const [err, setErr] = useState("")
   useEffect(() => {
@@ -295,24 +295,21 @@ function WateringCard({ id }: { id: string }) {
     return [...m.values()].sort((a, b) => String(a.t).localeCompare(String(b.t)))
   }, [d])
   if (err) return <Empty>{err}</Empty>
-  if (!d) return <Empty>Reading the watering…</Empty>
+  if (!d) return <Empty>{t("w.reading")}</Empty>
   const depths = Object.keys(d.window ?? {})
   return (
     <Card className="border-2" style={{ borderColor: VERDICT_COLOR[d.verdict] }}>
       <CardHeader>
         <div className="flex flex-wrap items-center gap-2">
-          <VerdictChip v={d.verdict} label={d.label ?? d.verdict} className="text-sm" />
+          <VerdictChip v={d.verdict} className="text-sm" />
           <span className="num text-sm text-muted-foreground">
-            Field {d.field_label ?? d.field} · {d.date}
+            {t("field", { label: d.field_label ?? d.field })} · {d.date}
             {d.time ? ` ${d.time}` : ""} {d.m3 !== null ? `· ${fmt(d.m3, 1)} m³` : ""}
           </span>
         </div>
         <CardTitle className="mt-2 text-lg leading-snug font-medium">{d.words.text}</CardTitle>
         <CardDescription>
-          {d.resolution === "hourly" ? "Checked against hourly soil readings. " : "Checked against daily soil readings. "}
-          {d.words.source === "model"
-            ? "Worded by the language model; every number checked against the computed evidence."
-            : "Ready-written sentence from the computed evidence."}
+          {d.resolution === "hourly" ? t("w.hourly") : t("w.daily")} {d.words.source === "model" ? t("w.model") : t("w.template")}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 lg:grid-cols-2">
@@ -321,18 +318,18 @@ function WateringCard({ id }: { id: string }) {
             <table className="w-full text-sm">
               <thead className="text-xs text-muted-foreground">
                 <tr className="border-b text-left">
-                  <th className="py-1">Soil tension (cbar)</th>
-                  <th>Before</th>
-                  <th>Lowest after</th>
-                  <th>Fell by</th>
-                  <th>Wet at</th>
-                  <th>Dry at</th>
+                  <th className="py-1">{t("chart.tension")}</th>
+                  <th>{t("th.before")}</th>
+                  <th>{t("th.lowestAfter")}</th>
+                  <th>{t("th.fellBy")}</th>
+                  <th>{t("th.wetAt")}</th>
+                  <th>{t("th.dryAt")}</th>
                 </tr>
               </thead>
               <tbody className="num">
                 {d.evidence.map((e) => (
                   <tr key={e.depth} className="border-b font-semibold last:border-0">
-                    <td className="py-1">root zone</td>
+                    <td className="py-1">{t("th.rootZone")}</td>
                     <td>{fmt(e.before, 1)}</td>
                     <td>{fmt(e.peak, 1)}</td>
                     <td>{fmt(e.rise, 1)}</td>
@@ -346,18 +343,18 @@ function WateringCard({ id }: { id: string }) {
           <table className="w-full text-sm">
             <thead className="text-xs text-muted-foreground">
               <tr className="border-b text-left">
-                <th className="py-1">Depth</th>
-                <th>Before</th>
-                <th>Peak after</th>
-                <th>Rise</th>
-                <th>Full point</th>
-                <th>Refill point</th>
+                <th className="py-1">{t("th.depth")}</th>
+                <th>{t("th.before")}</th>
+                <th>{t("th.peakAfter")}</th>
+                <th>{t("th.rise")}</th>
+                <th>{t("th.full")}</th>
+                <th>{t("th.refill")}</th>
               </tr>
             </thead>
             <tbody className="num">
               {d.evidence.map((e) => (
                 <tr key={e.depth} className={"border-b last:border-0 " + (e.depth === d.root_depth ? "font-semibold" : "")}>
-                  <td className="py-1">{e.depth}{e.depth === d.root_depth ? " (roots)" : ""}</td>
+                  <td className="py-1">{e.depth}{e.depth === d.root_depth ? t("th.roots") : ""}</td>
                   <td>{fmt(e.before, 1)}%</td>
                   <td>{fmt(e.peak, 1)}%</td>
                   <td>{e.rise === null ? "—" : `${e.rise > 0 ? "+" : ""}${fmt(e.rise, 1)}`}</td>
@@ -369,8 +366,8 @@ function WateringCard({ id }: { id: string }) {
           </table>
           )}
           <p className="mt-2 text-xs text-muted-foreground">
-            Rain around the watering: {d.rain_mm === null ? "no rain sensor" : `${fmt(d.rain_mm, 1)} mm`}
-            {d.suggestion_m3 ? ` · On this field about ${fmt(d.suggestion_m3)} m³ usually reached the roots.` : ""}
+            {t("w.rain", { rain: d.rain_mm === null ? t("w.noRain") : `${fmt(d.rain_mm, 1)} mm` })}
+            {d.suggestion_m3 ? t("w.suggest", { m3: fmt(d.suggestion_m3) }) : ""}
           </p>
         </div>
         {win.length > 0 && (
