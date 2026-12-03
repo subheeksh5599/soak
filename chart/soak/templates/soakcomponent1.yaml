@@ -63,7 +63,7 @@ spec:
       env: true
     image:
       name: soak
-      tag: "1.0.0"
+      tag: "1.0.1"
     service:
       port: 8080
     module:

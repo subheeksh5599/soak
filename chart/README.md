@@ -23,11 +23,11 @@ Check `/api/status`. It reports `loading`, then `ready`.
 
 ```bash
 cd ~/soak
-docker buildx build --platform linux/amd64 -t soak:1.0.0 --load .
-docker save -o soak-1.0.0.tar soak:1.0.0
+docker buildx build --platform linux/amd64 -t soak:1.0.1 --load .
+docker save -o soak-1.0.1.tar soak:1.0.1
 ```
 
-The base chart pulls `<registry>/ds2-eu/mkt-<release name>/soak:1.0.0`.
+The base chart pulls `<registry>/ds2-eu/mkt-<release name>/soak:1.0.1`.
 The Marketplace upload sets the registry path.
 Keep `image.tag` in the template equal to `appVersion` in `Chart.yaml`.
 
@@ -36,7 +36,7 @@ Keep `image.tag` in the template equal to `appVersion` in `Chart.yaml`.
 ```bash
 cd ~/soak/chart
 helm lint soak
-zip -r soak-1.0.0.zip soak -x '*.DS_Store'   # the zip must contain the soak/ folder
+zip -r soak-1.0.1.zip soak -x '*.DS_Store'   # the zip must contain the soak/ folder
 ```
 
 Publish it as an on-premise asset in the DS2 Module Marketplace.
@@ -105,7 +105,7 @@ The DS2 sandbox already has both.
 ## Run the image locally
 
 ```bash
-docker run --rm -p 8010:8000 --env-file .env.local soak:1.0.0
+docker run --rm -p 8010:8000 --env-file .env.local soak:1.0.1
 curl -s localhost:8010/healthz
 curl -s localhost:8010/api/status
 ```

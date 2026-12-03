@@ -6,10 +6,10 @@ description: Soak irrigation check as a DS2 module (Flux HelmRelease on ds2modul
 type: application
 
 # Chart version. Increment it each time you change the chart or its templates.
-version: 1.0.0
+version: 1.0.1
 
 # Version of the Soak container image this chart deploys.
-appVersion: "1.0.0"
+appVersion: "1.0.1"
 
 annotations:
   category: "Hackathon"
