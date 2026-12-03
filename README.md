@@ -66,6 +66,7 @@ An irrigation plan says a field got 915 m³ on 22 July. The soil sensor on that 
 - [Tech stack](#tech-stack)
 - [Project layout](#project-layout)
 - [Run it locally](#run-it-locally)
+- [Tests](#tests)
 - [Deploy with Helm](#deploy-with-helm)
 - [License](#license)
 
@@ -74,8 +75,8 @@ An irrigation plan says a field got 915 m³ on 22 July. The soil sensor on that 
 With the server running on port 8000:
 
 ```
-$ curl -s 'http://127.0.0.1:8000/api/overview?lang=en' | jq -c '.overview | {waterings_logged, waterings_judged, fields_judged, years, counts, m3_judged, m3_wasted, budget, refine}'
-{"waterings_logged":7260,"waterings_judged":2259,"fields_judged":158,"years":[2020,2025],"counts":{"reached_roots":690,"not_needed":457,"shallow":0,"too_deep":0,"no_trace":1112,"no_sensor":5001},"m3_judged":2364849.0,"m3_wasted":1354452.0,"budget":{"seasons":1068,"over_10":404,"allocated_m3":7495071,"need_m3":6731602},"refine":{"status":"done","done":2818,"total":2818,"changed":602,"errors":0}}
+$ curl -s 'http://127.0.0.1:8000/api/overview?lang=en' | jq -c '.overview | {waterings_logged, waterings_judged, fields_judged, years, counts, m3_judged, m3_no_sign_or_not_needed, m3_no_sign, budget, refine: (.refine | {status, done, total, changed, errors})}'
+{"waterings_logged":7260,"waterings_judged":2259,"fields_judged":158,"years":[2020,2025],"counts":{"reached_roots":690,"not_needed":457,"shallow":0,"too_deep":0,"no_trace":1112,"no_sensor":5001},"m3_judged":2364849.0,"m3_no_sign_or_not_needed":1354452.0,"m3_no_sign":763607.0,"budget":{"seasons":1068,"over_10":404,"allocated_m3":7495071,"need_m3":6731602},"refine":{"status":"done","done":2818,"total":2818,"changed":602,"errors":0}}
 ```
 
 One watering, in English and Greek:
@@ -125,7 +126,11 @@ Watermark sensors report soil water tension in cbar. Lower means wetter.
 | Reached the roots | Tension fell by at least 3 cbar **and** at least 20% of the reading before |
 | No sign in the soil | Anything else |
 
-The engine also has "stayed shallow" and "went too deep" verdicts for sensors that report moisture percent at several depths. The Greek pilot sensors report one tension value, so those two never fire here (both counts are 0).
+The engine also has "stayed shallow" and "went too deep" verdicts for sensors that report moisture percent at several depths. The Greek pilot fields have one Watermark sensor each, at one depth, so Soak cannot tell a shallow wetting from a deep one there. Both counts are 0 on this data by design, not by accident; they fire on multi-depth moisture probes and are covered by tests.
+
+Water figures are planned allocations from the irrigation plan, not metered water. `m3_no_sign` is the planned water of waterings that left no sign in the soil. `m3_no_sign_or_not_needed` adds the waterings that were not needed. Neither is "water lost": a planned watering with no sign may not have happened, or the sensor may have missed it.
+
+**Why 2,818 re-checked but 2,259 judged.** The hourly re-check takes every watering that had a soil tension reading before it: 2,818. The daily pass had judged 2,266 of them and set 552 aside because the sensor sat at its 200 cbar limit. After the hourly re-check, 2,259 are judged and 559 are set aside. 602 verdicts changed, most of them (377) from "no sign in the soil" to "reached the roots", where a short wetting showed up in hourly readings but not in daily means. `/api/status` lists every change type under `refine.transitions`.
 
 ## The season water budget
 
@@ -245,7 +250,7 @@ The dashboard UI is built from shadcn components. Their MIT licence is in `dashb
 - **The thresholds are assumptions.** 10 cbar for wet, a 3 cbar and 20% fall for "reached", 199 cbar for the sensor ceiling and 5 mm of rain are common rules of thumb for Watermark sensors, not values calibrated on these fields. The tension thresholds are fixed in `app/engine.py`; only the rain threshold (`SOAK_RAIN_MM`) is an environment variable.
 - **One sensor per field.** Tension at one spot stands in for the whole field.
 - **The budget trusts the plan's own inputs.** ETc, effective rain, efficiency and area come from the irrigation records. Soak does the arithmetic; it does not check those inputs.
-- **No automated tests are in the repo yet.**
+- **Tests cover the rules, not the live pilot.** 121 unit tests check the verdict rules, the hourly re-check, the season budget, the number checker and rain sources on hand-built inputs. They do not prove the thresholds suit these fields.
 
 ## Security
 
@@ -310,9 +315,43 @@ Environment variables (from `app/config.py`). Endpoints and tokens come from the
 | `LLM_FALLBACK_BASE_URL`, `LLM_FALLBACK_API_KEY`, `LLM_FALLBACK_KEY_MODELS` | Optional second OpenAI-compatible provider and its models |
 | `LLM3_BASE_URL`, `LLM3_API_KEY`, `LLM3_MODELS` | Optional third provider, tried last |
 
+## Tests
+
+```bash
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m pytest -q     # 121 passed
+```
+
 ## Deploy with Helm
 
-The chart lives in `chart/soak`. Set the same variables as above in its values; put tokens and the model key in values you keep out of git.
+The chart is in `chart/soak`, built on the DS2 hackathon module template (`ds2modulebase4`, a Flux `HelmRelease`). It deploys one container, `soakcomponent1`, on port 8000 behind the module's service.
+
+```bash
+# image the Marketplace form takes as a file
+docker buildx build --platform linux/amd64 -t soak:1.0.0 --load .
+docker save -o soak-1.0.0.tar soak:1.0.0
+
+# chart zip with the soak/ folder inside
+cd chart && zip -r soak-1.0.0.zip soak -x '*.DS_Store'
+
+# or install directly on a cluster that has the DS2 base charts
+helm install soak chart/soak -n <namespace> \
+  --set secret.data.SOAK_IRRIGATION_TOKEN='<token>' \
+  --set secret.data.SOAK_SENSORS_TOKEN='<token>' \
+  --set secret.data.SOAK_YIELDS_TOKEN='<token>' \
+  --set secret.data.LLM_API_KEY='<key>'   # optional
+```
+
+| Values | What goes there |
+|---|---|
+| `soakcomponent1.config.*` | Plain settings: dataset endpoints, paging, rules, `SOAK_PUBLIC_RAIN`, `SOAK_LANG`, model URLs and names |
+| `secret.data.SOAK_IRRIGATION_TOKEN`, `SOAK_SENSORS_TOKEN`, `SOAK_YIELDS_TOKEN` | Dataset access tokens from the DS2 Local Catalog. Without them the agent starts but shows "not configured" |
+| `secret.data.LLM_API_KEY`, `LLM_FALLBACK_API_KEY`, `LLM3_API_KEY` | Optional model keys. Without them sentences come from templates and Ask says no model is set |
+| `secret.create`, `secret.name` | Set `create: false` and a `name` to use a Secret you made yourself |
+
+Tokens can also be set under `soakcomponent1.config` when only config values can be passed. Empty secret keys are not rendered, so they never override a config value. Keep real values out of git.
+
+`/healthz` answers as soon as the server is up; a startup probe allows about 5 minutes. Data loading takes about 2 minutes, then `/api/status` says `ready` and the hourly re-check runs for about 2 more.
 
 ## License
 
