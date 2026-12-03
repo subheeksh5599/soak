@@ -90,7 +90,7 @@ export function DataPage() {
             <CardDescription>{t("d.rulesDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-1 text-sm">
-            {Object.entries(status.rules).map(([k, v]) => (
+            {Object.entries(status.rules).filter((e): e is [string, string | number] => typeof e[1] !== "object").map(([k, v]) => (
               <div key={k} className="flex justify-between gap-3 border-b py-1 last:border-0">
                 <span className="text-muted-foreground">{t(`rule.${k}`) === `rule.${k}` ? k.replaceAll("_", " ") : t(`rule.${k}`)}</span>
                 <span className="num text-right font-medium">{ruleValue(v, t)}</span>
@@ -98,6 +98,34 @@ export function DataPage() {
             ))}
           </CardContent>
         </Card>
+        {status.rules.tension && (
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("d.thresholds")}</CardTitle>
+              <CardDescription>{t("d.thresholdsDesc")}</CardDescription>
+            </CardHeader>
+            <CardContent className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b text-left text-muted-foreground">
+                    <th className="py-2">{t("th.threshold")}</th>
+                    <th>{t("th.envVar")}</th>
+                    <th className="text-right">{t("th.value")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(status.rules.tension).map(([env, v]) => (
+                    <tr key={env} className="border-b last:border-0">
+                      <td className="py-1.5">{t(`thr.${env}`)}</td>
+                      <td><code className="text-xs">{env}</code></td>
+                      <td className="num text-right font-medium">{env === "SOAK_DROP_FRAC" ? `${fmt(v * 100, 0)}%` : env === "SOAK_AT_LIMIT_COUNT" ? fmt(v) : `${fmt(v, 1)} cbar`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+        )}
         <Card>
           <CardHeader>
             <CardTitle>{t("d.coverage")}</CardTitle>

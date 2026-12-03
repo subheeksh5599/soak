@@ -47,7 +47,7 @@ export interface Status {
   loaded_at: number | null
   sources: Record<string, SourceReport>
   configured: Record<string, boolean>
-  rules: Record<string, string | number>
+  rules: Record<string, string | number | Record<string, number>> & { tension?: Record<string, number> }
   writer: { enabled: boolean; model: string | null; calls: number; accepted: number; rejected: number; errors: number }
 }
 
