@@ -1,6 +1,8 @@
 """Soak HTTP service: JSON API + one page."""
 from __future__ import annotations
 
+import re
+
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -57,8 +59,9 @@ def status():
         "loaded_at": state.loaded_at,
         "sources": {k: {kk: vv for kk, vv in r.items() if kk != "sample"}
                     for k, r in state.reports.items()},
-        "configured": {s.key: s.configured for s in
-                       (settings.irrigation, settings.sensors, settings.yields, settings.weather)},
+        "configured": {**{s.key: s.configured for s in
+                          (settings.irrigation, settings.sensors, settings.yields, settings.weather)},
+                       "weather": settings.weather.configured or settings.public_rain},
         "rules": state.rules.public(),
         "refine": state.refine,
         "writer": {"enabled": writer.enabled, "model": settings.llm_model if writer.enabled else None,
@@ -138,7 +141,7 @@ def watering(vid: str, lang: str | None = None):
     d["label"] = words.LABEL[d["verdict"]][lg]
     d["words"] = writer.sentence({k: d[k] for k in (
         "id", "field", "field_label", "date", "time", "m3", "verdict", "reason", "root_depth", "evidence",
-        "rain_mm", "suggestion_m3")}, lg)
+        "rain_mm", "rain_source", "rain_town", "suggestion_m3")}, lg)
     d["template"] = words.template(d, lg)
     return d
 
@@ -155,26 +158,66 @@ class Ask(BaseModel):
     field: str | None = None
 
 
+def _ask_facts(question: str, field: str | None) -> dict:
+    """Small, question-shaped facts: the free model tier allows ~8k tokens a minute."""
+    lab = state.labels
+    by_label = {v.get("label", k).lower(): k for k, v in lab.items()}
+    named = {by_label[t] for t in re.findall(r"[a-z]{1,3}\d+(?:\.\d+)?[a-z]?", question.lower()) if t in by_label}
+    if field:
+        named.add(field)
+    years = {int(y) for y in re.findall(r"\b(20[2-3]\d)\b", question)}
+    per: dict[tuple[str, int], dict] = {}
+    for v in state.verdicts:
+        if v.verdict == "no_sensor" or (years and v.year not in years):
+            continue
+        a = per.setdefault((v.field, v.year), {"field": lab.get(v.field, {}).get("label", v.field),
+                                               "crop": lab.get(v.field, {}).get("crop"), "year": v.year,
+                                               "judged": 0, "m3_no_sign": 0.0})
+        a["judged"] += 1
+        a[v.verdict] = a.get(v.verdict, 0) + 1
+        if v.verdict == "no_trace" and v.m3:
+            a["m3_no_sign"] = round(a["m3_no_sign"] + v.m3)
+    rows = sorted(per.values(), key=lambda r: (-r.get("no_trace", 0), -r["judged"]))
+    ov = {k: state.overview.get(k) for k in ("waterings_logged", "waterings_judged", "fields_judged",
+                                              "years", "counts", "m3_wasted", "worst")}
+    buds = [dict(field=lab.get(x["field"], {}).get("label", x["field"]), year=x.get("year"),
+                 over_pct=x["budget"]["over_pct"], allocated_m3=x["budget"]["allocated_m3"],
+                 need_m3=x["budget"]["need_m3"])
+            for x in state.seasons if x.get("budget") and x["budget"].get("over_pct") is not None
+            and (not years or x.get("year") in years)]
+    buds.sort(key=lambda b: -b["over_pct"])
+    crops: dict[str, dict] = {}
+    for r in per.values():
+        c = crops.setdefault(r["crop"] or "unknown", {"judged": 0, "reached_roots": 0, "no_trace": 0, "not_needed": 0})
+        for k in c:
+            c[k] += r.get(k, 0)
+    facts = {
+        "overview": ov,
+        "verdict_meaning": {k: words.LABEL[k]["en"] for k in engine.VERDICTS},
+        "by_crop": crops,
+        "field_years_most_no_sign": rows[:25],
+        "seasons_most_over_need": buds[:12],
+        "units": {"stremma": "1,000 m2", "m3_per_mm_per_stremma": 1},
+    }
+    if named:
+        facts["waterings_of_named_fields"] = [
+            {k: v.public().get(k) for k in ("date", "m3", "verdict", "reason", "rain_mm", "rain_source")}
+            | {"field": lab.get(v.field, {}).get("label", v.field)}
+            for v in state.verdicts if v.field in named and v.verdict != "no_sensor"
+            and (not years or v.year in years)][:60]
+    return facts
+
+
 @app.post("/api/ask")
 def ask(q: Ask):
     _need_ready()
     lg = _lang(q.lang)
-    vs = [v for v in state.verdicts if not q.field or v.field == q.field]
-    facts = {
-        "overview": state.overview,
-        "seasons": [s for s in state.seasons if not q.field or s["field"] == q.field][:80],
-        "fix_list": state.fix[:20],
-        "waterings": [{k: v.public()[k] for k in ("field", "date", "m3", "verdict", "reason",
-                                                   "rain_mm", "suggestion_m3")}
-                      for v in vs if v.verdict != "no_sensor"][:250],
-        "verdict_meaning": {k: words.LABEL[k]["en"] for k in engine.VERDICTS},
-        "units": {"stremma": "1 stremma = 1,000 m2", "m3_per_mm_per_stremma": 1},
-    }
     if not writer.enabled:
         return {"text": None, "source": "unavailable",
                 "note": "No language model configured; verdicts and season cards still work."}
+    facts = _ask_facts(q.question, q.field)
     res = writer.answer(q.question.strip()[:500], facts, lg)
-    res["facts_used"] = {"waterings": len(facts["waterings"]), "seasons": len(facts["seasons"])}
+    res["facts_used"] = {k: len(v) for k, v in facts.items() if isinstance(v, (list, dict))}
     return res
 
 
