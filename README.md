@@ -5,6 +5,7 @@
 ### Did the planned watering reach the roots? One plain answer per watering, from the soil sensor's own readings.
 
 [![Live demo](https://img.shields.io/badge/live-soak--psi.vercel.app-000?logo=vercel&logoColor=white)](https://soak-psi.vercel.app)
+[![Demo video](https://img.shields.io/badge/demo-YouTube-FF0000?logo=youtube&logoColor=white)](https://youtu.be/ekzeizU0t3o)
 [![CI](https://github.com/subheeksh5599/soak/actions/workflows/ci.yml/badge.svg)](https://github.com/subheeksh5599/soak/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](#tech-stack)
@@ -25,7 +26,11 @@ planned watering  +  soil tension before and after  =  one verdict, in the farme
 
 **Live:** [soak-psi.vercel.app](https://soak-psi.vercel.app) (landing) · [dashboard](https://soak-psi.vercel.app/dashboard/). The pages are served by Vercel; `/api` is proxied to the same Docker image running on a server, which reads the pilot data live through the DS2 Connector. After a restart it needs about 2 minutes to load before the dashboard fills.
 
-<!-- demo video link here -->
+## ▶ Demo video
+
+[![Soak demo video](https://img.youtube.com/vi/ekzeizU0t3o/maxresdefault.jpg)](https://youtu.be/ekzeizU0t3o)
+
+**[Watch the 4-minute demo on YouTube](https://youtu.be/ekzeizU0t3o)**: one watering with its evidence, the same answer in Greek, Slovenian and Romanian, rain with its source, the fix list, the next-season plan, Ask, and the live Connector data.
 
 ## Live status
 
@@ -54,6 +59,7 @@ An irrigation plan says a field got 915 m³ on 22 July. The soil sensor on that 
 
 ## Table of contents
 
+- [Demo video](#-demo-video)
 - [Live status](#live-status)
 - [The 20-second pitch](#the-20-second-pitch)
 - [See it in one command](#-see-it-in-one-command)
