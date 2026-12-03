@@ -1,8 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { create } from "zustand"
 import { ArrowUp, CircleAlert, CloudRain, Droplet, Droplets, Scale, SquarePen, Sprout } from "lucide-react"
 import { api, useStore } from "@/lib/api"
 import { useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
+import { href } from "@/lib/router"
 import { NotReady } from "./overview"
 
 interface Answer {
@@ -18,18 +20,59 @@ interface Turn {
   a: Answer | null // null while waiting
 }
 
+/** The conversation lives outside the page so it survives navigation and reloads. */
+const KEY = "soak.chat"
+const loadTurns = (): Turn[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || "[]") as Turn[]
+    return Array.isArray(v) ? v.filter((x) => x && x.a) : [] // a pending question can't be resumed
+  } catch {
+    return []
+  }
+}
+const useChat = create<{ turns: Turn[]; draft: string; setDraft: (d: string) => void; ask: (q: string, lang: string) => Promise<void>; clear: () => void }>(
+  (set, get) => ({
+    turns: loadTurns(),
+    draft: "",
+    setDraft: (draft) => set({ draft }),
+    clear: () => set({ turns: [] }),
+    ask: async (question, lang) => {
+      if (!question || get().turns.some((x) => x.a === null)) return
+      set({ draft: "", turns: [...get().turns, { q: question, a: null }] })
+      let a: Answer
+      try {
+        a = await api<Answer>("/ask", { method: "POST", body: JSON.stringify({ question, lang }) })
+      } catch (e) {
+        a = { text: null, source: "unavailable", error: e instanceof Error ? e.message : String(e) }
+      }
+      const turns = get().turns
+      let i = turns.length - 1
+      while (i >= 0 && turns[i].a !== null) i--
+      if (i >= 0) set({ turns: turns.map((x, j) => (j === i ? { ...x, a } : x)) })
+    },
+  }),
+)
+useChat.subscribe((s) => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(s.turns.filter((x) => x.a).slice(-40)))
+  } catch {
+    /* storage full or blocked: the chat still works for this visit */
+  }
+})
+
 /** Ask page: ChatGPT-style centred empty state, then a chat column with the composer pinned at the bottom. */
 export function AskPage() {
   const { status, lang, overview } = useStore()
   const { t } = useT()
-  const [q, setQ] = useState("")
-  const [turns, setTurns] = useState<Turn[]>([])
+  const { turns, draft: q, setDraft: setQ, clear } = useChat()
   const busy = turns.some((x) => x.a === null)
   const scroller = useRef<HTMLDivElement>(null)
 
+  const first = useRef(true)
   useEffect(() => {
     const el = scroller.current
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" })
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: first.current ? "auto" : "smooth" })
+    first.current = false
   }, [turns])
 
   if (status?.status !== "ready")
@@ -39,19 +82,7 @@ export function AskPage() {
       </div>
     )
 
-  const ask = async (raw: string) => {
-    const question = raw.trim()
-    if (!question || busy) return
-    setQ("")
-    setTurns((h) => [...h, { q: question, a: null }])
-    let a: Answer
-    try {
-      a = await api<Answer>("/ask", { method: "POST", body: JSON.stringify({ question, lang }) })
-    } catch (e) {
-      a = { text: null, source: "unavailable", error: e instanceof Error ? e.message : String(e) }
-    }
-    setTurns((h) => h.map((x, i) => (i === h.length - 1 ? { ...x, a } : x)))
-  }
+  const ask = (raw: string) => useChat.getState().ask(raw.trim(), lang)
 
   const latestYear = overview?.overview.years?.[1]
   const suggestions = [
@@ -93,7 +124,7 @@ export function AskPage() {
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-6 pb-4">
           <div className="flex justify-end">
             <button
-              onClick={() => setTurns([])}
+              onClick={clear}
               disabled={busy}
               className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
             >
@@ -124,9 +155,45 @@ export function AskPage() {
   )
 }
 
+/** Field names in an answer (PG12.1, A57.1, O5.1b) become links to that field's page. */
+function Linked({ text }: { text: string }) {
+  const { fields } = useStore()
+  const byLabel = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const f of fields ?? []) if (f.label && !m.has(f.label.toUpperCase())) m.set(f.label.toUpperCase(), f.field)
+    return m
+  }, [fields])
+  if (!byLabel.size) return <>{text}</>
+  const out: ReactNode[] = []
+  const re = /\b([A-Za-z]{1,3}\d+(?:\.\d+)?[a-z]?)\b/g
+  let last = 0
+  for (const m of text.matchAll(re)) {
+    const id = byLabel.get(m[1].toUpperCase())
+    if (!id || m.index === undefined) continue
+    out.push(text.slice(last, m.index))
+    out.push(
+      <a
+        key={m.index}
+        href={href({ page: "fields", field: id })}
+        className="rounded px-0.5 font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
+      >
+        {m[1]}
+      </a>,
+    )
+    last = m.index + m[1].length
+  }
+  out.push(text.slice(last))
+  return <>{out}</>
+}
+
 function AnswerText({ a }: { a: Answer }) {
   const { t } = useT()
-  if (a.source === "model" && a.text) return <p className="pt-0.5 leading-relaxed whitespace-pre-wrap">{a.text}</p>
+  if (a.source === "model" && a.text)
+    return (
+      <p className="pt-0.5 leading-relaxed whitespace-pre-wrap">
+        <Linked text={a.text} />
+      </p>
+    )
   const msg = a.error
     ? t("ask.error", { err: a.error })
     : a.source === "rejected"
