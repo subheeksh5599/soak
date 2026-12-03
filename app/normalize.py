@@ -17,7 +17,7 @@ from typing import Any, Iterable
 class Reading:
     field: str
     ts: datetime
-    kind: str            # "soil" | "rain"
+    kind: str            # "soil" (% water) | "tension" (cbar, lower = wetter) | "rain" (mm)
     depth_cm: float | None
     value: float         # soil: % volumetric; rain: mm
     name: str            # original measurement name
@@ -138,6 +138,8 @@ def classify(name: str) -> tuple[str | None, float | None]:
     """Map a measurement name to ("soil"|"rain"|None, depth_cm)."""
     n = norm_key(name)
     kind = None
+    if "watermark" in n or "tension" in n or "matric" in n:
+        return "tension", None
     if any(t in n for t in ("rain", "precip")):
         kind = "rain"
     elif ("soil" in n and any(t in n for t in ("moist", "water", "vwc", "humid"))) or \

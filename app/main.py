@@ -60,6 +60,7 @@ def status():
         "configured": {s.key: s.configured for s in
                        (settings.irrigation, settings.sensors, settings.yields, settings.weather)},
         "rules": state.rules.public(),
+        "refine": state.refine,
         "writer": {"enabled": writer.enabled, "model": settings.llm_model if writer.enabled else None,
                    **writer.stats},
         "languages": words.LANGS,

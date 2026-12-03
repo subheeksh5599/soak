@@ -34,6 +34,9 @@ class State:
         self.dups: list[dict] = []
         self.fix: list[dict] = []
         self.overview: dict = {}
+        self.refine = {"status": "idle", "done": 0, "total": 0, "changed": 0, "errors": 0}
+        self.irrigation_raw: list = []
+        self._readings: list = []
 
     # ------------------------------------------------------------ loading
 
@@ -48,11 +51,11 @@ class State:
         fmap = self.s.field_map
         try:
             rows = {}
-            for src in (self.s.irrigation, self.s.yields, self.s.sensors, self.s.weather):
+            for src in (self.s.irrigation, self.s.yields, self.s.weather):
                 data, rep = connector.fetch(src, self.s)
                 rows[src.key] = data
                 self.reports[src.key] = rep.public()
-                self.raw_samples[src.key] = rep.sample
+            rows["sensors"], self.reports["sensors"] = self._fetch_sensors()
             missing = [k for k in ("irrigation", "sensors") if not getattr(self.s, k).configured]
             if missing:
                 self.status, self.error = "unconfigured", f"no Connector endpoint/token for: {', '.join(missing)}"
@@ -62,22 +65,117 @@ class State:
                 self.status = "error"
                 self.error = "; ".join(f"{k}: {self.reports[k]['error']}" for k in failed)
                 return
+            self.irrigation_raw = rows.get("irrigation", [])
             ws = normalize.waterings(rows.get("irrigation", []), fmap.get("irrigation"))
             ys = normalize.yields(rows.get("yields", []), fmap.get("yields"))
             rd = normalize.sensor_readings(rows.get("sensors", []), fmap.get("sensors"))
             rd += normalize.sensor_readings(rows.get("weather", []), fmap.get("weather"))
+            if self.s.rain_daily_mean and self.s.sensors.params.get("interval") == "1d":
+                # daily buckets hold the mean of hourly rain, so the day's total is 24x
+                rd = [normalize.Reading(r.field, r.ts, r.kind, r.depth_cm, r.value * 24.0, r.name)
+                      if r.kind == "rain" else r for r in rd]
+            self._readings = rd
             self.compute(ws, ys, rd)
             self.loaded_at = time.time()
             self.status = "ready"
+            if self.s.hourly_refine:
+                threading.Thread(target=self.refine_hourly, daemon=True).start()
         except Exception as e:  # keep the service up and show the reason
             self.status, self.error = "error", f"{type(e).__name__}: {e}"
+
+    def refine_hourly(self) -> None:
+        """Re-check every judged watering against hourly tension for its own 4-day window."""
+        from concurrent.futures import ThreadPoolExecutor
+
+        import httpx
+
+        src = self.s.sensors
+        todo = [v for v in self.verdicts if v.evidence and v.evidence[0].get("unit") == "cbar"]
+        self.refine = {"status": "running", "done": 0, "total": len(todo), "changed": 0, "errors": 0}
+        client = httpx.Client(timeout=self.s.timeout_s)
+
+        def one(v):
+            d0 = datetime.fromisoformat(v.ts)
+            params = {"field_id": v.field, "measurements": "WATERMARK,RAINMM",
+                      "start": (d0 - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                      "end": (d0 + timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%S.000Z")}
+            try:
+                r = client.get(src.endpoint, params=params, headers={"Authorization": src.token})
+                r.raise_for_status()
+                rows = r.json().get("data") or []
+            except Exception:
+                self.refine["errors"] += 1
+                return v
+            hourly, rain = [], 0.0
+            for x in rows:
+                m = x.get("measurements") or {}
+                t = datetime.fromisoformat(str(x.get("timestamp")).replace("Z", "+00:00"))
+                if m.get("WATERMARK") is not None and 0 <= m["WATERMARK"] <= 250:
+                    hourly.append((t, float(m["WATERMARK"])))
+                if m.get("RAINMM") and d0 - timedelta(days=1) <= t < d0 + timedelta(days=2):
+                    rain += float(m["RAINMM"])
+            nv = engine.rejudge_hourly(v, hourly, round(rain, 1) if rows else None, self.rules)
+            return nv
+
+        try:
+            with ThreadPoolExecutor(max_workers=self.s.refine_workers) as ex:
+                for nv in ex.map(one, todo):
+                    old = self.by_id.get(nv.id)
+                    if old is not None and old.verdict != nv.verdict:
+                        self.refine["changed"] += 1
+                    with self.lock:
+                        self.by_id[nv.id] = nv
+                    self.refine["done"] += 1
+            with self.lock:
+                self.verdicts = [self.by_id.get(v.id, v) for v in self.verdicts]
+                engine._suggest(self.verdicts)
+                self.seasons = engine.seasons(self.verdicts, self.yields, engine.budgets(self.irrigation_raw))
+                self.fix = engine.fix_list(self.verdicts, self.checks, self.unlogged)
+                ov = engine.overview(self.verdicts, self.seasons)
+                ov.update({k: self.overview.get(k) for k in ("readings", "sensor_fields", "duplicates")})
+                self.overview = ov
+            self.refine["status"] = "done"
+        except Exception as e:
+            self.refine["status"] = f"error: {e}"
+        finally:
+            client.close()
+
+    def _fetch_sensors(self):
+        """One request range per season (all fields at once), daily means."""
+        src = self.s.sensors
+        all_rows: list = []
+        rep_total = {"dataset": "sensors", "endpoint": src.endpoint, "ok": src.configured, "rows": 0,
+                     "pages": 0, "total_reported": 0, "seconds": 0.0, "error": "" if src.configured
+                     else "not configured", "truncated": False, "sample": [], "meta": {}, "seasons": []}
+        if not src.configured:
+            return [], rep_total
+        a, b = self.s.sensor_years
+        for y in range(a, b + 1):
+            extra = {"start": f"{y}-{self.s.season_from}T00:00:00.000Z",
+                     "end": f"{y}-{self.s.season_to}T00:00:00.000Z"}
+            data, rep = connector.fetch(src, self.s, extra=extra)
+            r = rep.public()
+            rep_total["pages"] += r["pages"]
+            rep_total["seconds"] += r["seconds"]
+            rep_total["rows"] += r["rows"]
+            rep_total["total_reported"] += r["total_reported"] or 0
+            rep_total["seasons"].append({"year": y, "rows": r["rows"], "ok": r["ok"], "error": r["error"],
+                                         "fields": (r["meta"] or {}).get("fieldsWithDataInRange")})
+            if not rep_total["sample"] and r["sample"]:
+                rep_total["sample"], rep_total["meta"] = r["sample"], r["meta"]
+            if not r["ok"]:
+                rep_total["error"] = f"{y}: {r['error']}"
+            all_rows.extend(data)
+        rep_total["ok"] = any(x["ok"] for x in rep_total["seasons"])
+        rep_total["seconds"] = round(rep_total["seconds"], 2)
+        return all_rows, rep_total
 
     def compute(self, ws, ys, readings) -> None:
         fields = engine.build_fields(readings, self.rules)
         verdicts = engine.judge_all(ws, fields, self.rules)
         checks = engine.sensor_checks(fields, self.rules)
         unlogged = engine.unlogged_rises(fields, ws, self.rules)
-        seasons = engine.seasons(verdicts, ys)
+        seasons = engine.seasons(verdicts, ys, engine.budgets(getattr(self, "irrigation_raw", [])))
         with self.lock:
             self.fields, self.waterings, self.yields = fields, ws, ys
             self.verdicts = verdicts

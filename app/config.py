@@ -45,6 +45,7 @@ class Settings:
     yields: Source
     weather: Source
     page_size: int
+    paging: str
     max_pages: int
     timeout_s: float
     # verdict thresholds, shown on screen
@@ -58,6 +59,12 @@ class Settings:
     llm_api_key: str
     llm_model: str
     default_lang: str
+    sensor_years: tuple[int, int]
+    season_from: str
+    season_to: str
+    rain_daily_mean: bool
+    hourly_refine: bool
+    refine_workers: int
     # optional field-name overrides, JSON: {"sensors": {"time": "ts", ...}, ...}
     field_map: dict
 
@@ -73,14 +80,27 @@ def _params(name: str) -> dict:
         return {}
 
 
+# The Greek sensor API returns the last 7 days unless given a range; Soak asks for daily means
+# of soil water tension and rain, one season per request, for all fields at once.
+DEFAULT_PARAMS = {"sensors": {"interval": "1d", "measurements": "WATERMARK,RAINMM", "limit": 5000}}
+
+
 def _source(key: str) -> Source:
     up = key.upper()
     return Source(
         key=key,
         endpoint=_env(f"SOAK_{up}_ENDPOINT"),
         token=_env(f"SOAK_{up}_TOKEN"),
-        params=_params(f"SOAK_{up}_PARAMS"),
+        params=_params(f"SOAK_{up}_PARAMS") or DEFAULT_PARAMS.get(key, {}),
     )
+
+
+def _years(v: str) -> tuple[int, int]:
+    try:
+        a, _, b = v.partition("-")
+        return int(a), int(b or a)
+    except ValueError:
+        return 2020, 2025
 
 
 def load() -> Settings:
@@ -89,7 +109,8 @@ def load() -> Settings:
         sensors=_source("sensors"),
         yields=_source("yields"),
         weather=_source("weather"),
-        page_size=_int("SOAK_PAGE_SIZE", 200),
+        page_size=_int("SOAK_PAGE_SIZE", 1000),
+        paging=_env("SOAK_PAGING", "offset"),
         max_pages=_int("SOAK_MAX_PAGES", 400),
         timeout_s=_float("SOAK_TIMEOUT_S", 60.0),
         rise_points=_float("SOAK_RISE_POINTS", 2.0),
@@ -102,4 +123,10 @@ def load() -> Settings:
         llm_model=_env("LLM_MODEL"),
         default_lang=_env("SOAK_LANG", "el"),
         field_map=_params("SOAK_FIELD_MAP"),
+        sensor_years=_years(_env("SOAK_SENSOR_YEARS", "2020-2025")),
+        season_from=_env("SOAK_SEASON_FROM", "03-15"),
+        season_to=_env("SOAK_SEASON_TO", "11-01"),
+        rain_daily_mean=_env("SOAK_RAIN_DAILY_MEAN", "1") == "1",
+        hourly_refine=_env("SOAK_HOURLY_REFINE", "1") == "1",
+        refine_workers=_int("SOAK_REFINE_WORKERS", 6),
     )

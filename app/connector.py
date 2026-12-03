@@ -85,11 +85,14 @@ def fetch(source: Source, settings: Settings, client: httpx.Client | None = None
         while page <= settings.max_pages:
             params = dict(source.params)
             params.update(extra or {})
-            # The pilot APIs page with limit/offset; others with page/pageSize. Send both.
-            params.setdefault("limit", settings.page_size)
-            params.setdefault("offset", offset)
-            params.setdefault("page", page)
-            params.setdefault("pageSize", settings.page_size)
+            # The Greek pilot APIs page with limit/offset and reject unknown parameters
+            # (SOAK_PAGING=page switches to page/pageSize for other providers).
+            if settings.paging == "page":
+                params["page"], params.setdefault("pageSize", settings.page_size)
+                params["page"] = page
+            else:
+                params.setdefault("limit", settings.page_size)
+                params["offset"] = offset
             r = client.get(source.endpoint, params=params, headers=_auth_header(source.token))
             r.raise_for_status()
             body = r.json()

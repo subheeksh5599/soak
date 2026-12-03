@@ -27,6 +27,12 @@ class Rules:
     full_pct: float = 85.0        # percentile of a depth's readings used as its full point
     refill_pct: float = 15.0      # percentile used as its refill point
     root_depth_cm: float | None = None
+    # soil water tension (cbar, lower = wetter), daily means
+    wet_cbar: float = 10.0        # at or below: soil already wet, watering not needed
+    max_cbar: float = 199.0       # Watermark readings at/above this are pinned at the sensor's limit
+    dry_cbar: float = 30.0        # usual "time to water" level for most soils
+    drop_cbar: float = 3.0        # tension must fall at least this much ...
+    drop_frac: float = 0.2        # ... and by this share of the reading before
 
     def public(self) -> dict:
         return {
@@ -35,8 +41,10 @@ class Rules:
             "window_after_h": self.window_after_h,
             "window_before_h": self.window_before_h,
             "stuck_hours": self.stuck_hours,
-            "full_point": f"{self.full_pct:g}th percentile of the depth's own readings",
-            "refill_point": f"{self.refill_pct:g}th percentile of the depth's own readings",
+            "already wet at": f"{self.wet_cbar:g} cbar or less",
+            "dry at": f"{self.dry_cbar:g} cbar or more",
+            "watering reached the roots if tension fell by": f"{self.drop_cbar:g} cbar and {self.drop_frac:.0%}",
+            "sensor": "Watermark soil water tension, daily mean (lower = wetter)",
         }
 
 
@@ -95,6 +103,7 @@ class FieldData:
     soil: dict = field(default_factory=dict)      # depth key -> Series
     points: dict = field(default_factory=dict)    # depth key -> {"full", "refill"}
     rain: Series | None = None
+    tension: Series | None = None
 
     def depths(self) -> list:
         num = sorted([d for d in self.soil if isinstance(d, (int, float))])
@@ -117,15 +126,22 @@ class FieldData:
 def build_fields(readings: list[Reading], rules: Rules) -> dict[str, FieldData]:
     soil = defaultdict(lambda: defaultdict(list))
     rain = defaultdict(list)
+    tension = defaultdict(list)
     for r in readings:
+        if r.kind == "tension":
+            if 0 <= r.value <= 250:
+                tension[r.field].append((r.ts, r.value))
+            continue
         if r.kind == "soil":
             key = r.depth_cm if r.depth_cm is not None else r.name
             soil[r.field][key].append((r.ts, r.value))
         elif r.kind == "rain":
             rain[r.field].append((r.ts, r.value))
     out: dict[str, FieldData] = {}
-    for f in set(soil) | set(rain):
+    for f in set(soil) | set(rain) | set(tension):
         fd = FieldData()
+        if f in tension:
+            fd.tension = Series(tension[f])
         for d, pts in soil.get(f, {}).items():
             s = Series(pts)
             fd.soil[d] = s
@@ -161,6 +177,7 @@ class Verdict:
     rain_mm: float | None
     ref: str
     suggestion_m3: float | None = None
+    resolution: str = "daily"     # "hourly" once re-checked against hourly readings
 
     def public(self) -> dict:
         return self.__dict__.copy()
@@ -176,6 +193,8 @@ def judge(w: Watering, fd: FieldData | None, rules: Rules, idx: int) -> Verdict:
     base: dict[str, Any] = dict(id=f"{w.field}-{idx}", field=w.field, ts=t0.isoformat(), date=local.date().isoformat(),
                 time=local.strftime("%H:%M") if w.has_time else None, year=w.year, m3=w.m3,
                 ref=w.ref)
+    if fd is not None and fd.tension is not None and not fd.soil:
+        return judge_tension(w, fd, rules, base)
     if fd is None or not fd.soil:
         return Verdict(**base, verdict="no_sensor", reason="no soil sensor on this field",
                        root_depth=None, evidence=[], rain_mm=None)
@@ -224,6 +243,69 @@ def judge(w: Watering, fd: FieldData | None, rules: Rules, idx: int) -> Verdict:
     return Verdict(**common, verdict="no_trace", reason="no_rise")
 
 
+def judge_tension(w: Watering, fd: FieldData, rules: Rules, base: dict) -> Verdict:
+    """Daily soil water tension: the day before vs the lowest value over the watering day and next two."""
+    assert fd.tension is not None
+    day0 = datetime(w.ts.year, w.ts.month, w.ts.day, tzinfo=timezone.utc)
+    s = fd.tension
+    b = s.last_before(day0, timedelta(days=2))
+    ts, vs = s.window(day0, day0 + timedelta(days=3), right_closed=False)
+    rain = None
+    if fd.rain is not None and len(fd.rain):
+        rain = _r(fd.rain.total(day0 - timedelta(days=1), day0 + timedelta(days=2) - timedelta(seconds=1)))
+    ev = [{"depth": "root zone", "unit": "cbar", "before": _r(b[1]) if b else None,
+           "peak": _r(min(vs)) if vs else None, "rise": None,
+           "full": rules.wet_cbar, "refill": rules.dry_cbar}]
+    if b and vs:
+        ev[0]["rise"] = _r(b[1] - min(vs))
+    common: dict[str, Any] = dict(**base, root_depth="root zone", evidence=ev, rain_mm=rain)
+    if not b or not vs:
+        return Verdict(**common, verdict="no_sensor", reason="the sensor sent no readings around this watering")
+    before, after = b[1], min(vs)
+    if before >= rules.max_cbar and after >= rules.max_cbar:
+        return Verdict(**common, verdict="no_sensor", reason="sensor_at_limit")
+    if rain is not None and rain >= rules.rain_mm:
+        return Verdict(**common, verdict="not_needed", reason="rain")
+    if before <= rules.wet_cbar:
+        return Verdict(**common, verdict="not_needed", reason="already_wet")
+    if before - after >= max(rules.drop_cbar, rules.drop_frac * before):
+        return Verdict(**common, verdict="reached_roots", reason="tension_fell")
+    return Verdict(**common, verdict="no_trace", reason="no_drop")
+
+
+def rejudge_hourly(v: Verdict, hourly: list[tuple[datetime, float]], rain_mm: float | None,
+                   rules: Rules) -> Verdict:
+    """Re-judge one watering from hourly tension (3-hour rolling median against single-hour spikes)."""
+    pts = sorted(hourly)
+    if len(pts) < 6:
+        return v
+    vals = [x[1] for x in pts]
+    smooth = [statistics.median(vals[max(0, i - 1):i + 2]) for i in range(len(vals))]
+    day0 = datetime.fromisoformat(v.ts)
+    before = [sv for (t, _), sv in zip(pts, smooth) if day0 - timedelta(hours=24) <= t < day0]
+    after = [(t, sv) for (t, _), sv in zip(pts, smooth) if day0 <= t < day0 + timedelta(days=3)]
+    if not before or not after:
+        return v
+    b = before[-1]
+    t_min, a = min(after, key=lambda x: x[1])
+    ev = [dict(v.evidence[0], before=_r(b), peak=_r(a), rise=_r(b - a))]
+    base = {k: getattr(v, k) for k in ("id", "field", "ts", "date", "time", "year", "m3", "ref", "suggestion_m3")}
+    common: dict[str, Any] = dict(**base, root_depth="root zone", evidence=ev,
+                                  rain_mm=rain_mm if rain_mm is not None else v.rain_mm)
+    if b >= rules.max_cbar and a >= rules.max_cbar:
+        out = Verdict(**common, verdict="no_sensor", reason="sensor_at_limit")
+    elif common["rain_mm"] is not None and common["rain_mm"] >= rules.rain_mm:
+        out = Verdict(**common, verdict="not_needed", reason="rain")
+    elif b <= rules.wet_cbar:
+        out = Verdict(**common, verdict="not_needed", reason="already_wet")
+    elif b - a >= max(rules.drop_cbar, rules.drop_frac * b):
+        out = Verdict(**common, verdict="reached_roots", reason="tension_fell")
+    else:
+        out = Verdict(**common, verdict="no_trace", reason="no_drop")
+    out.resolution = "hourly"
+    return out
+
+
 def judge_all(ws: list[Watering], fields: dict[str, FieldData], rules: Rules) -> list[Verdict]:
     out = []
     for i, w in enumerate(sorted(ws, key=lambda x: (x.field, x.ts))):
@@ -250,16 +332,22 @@ def _suggest(vs: list[Verdict]) -> None:
 def sensor_checks(fields: dict[str, FieldData], rules: Rules) -> list[dict]:
     out = []
     for f, fd in fields.items():
-        for d, s in fd.soil.items():
-            bad = [v for v in s.v if v < 0 or v > 100]
+        series = dict(fd.soil)
+        if fd.tension is not None:
+            series["root zone"] = fd.tension
+        for d, s in series.items():
+            bad = [v for v in s.v if v < 0 or v > (250 if d == "root zone" else 100)]
             if bad:
                 out.append({"field": f, "depth": depth_label(d), "kind": "out_of_range",
                             "count": len(bad)})
             run_start, best = 0, None
             for i in range(1, len(s.v) + 1):
                 if i == len(s.v) or s.v[i] != s.v[run_start]:
+                    if s.v[run_start] >= rules.max_cbar and d == "root zone":
+                        run_start = i
+                        continue
                     hours = (s.t[i - 1] - s.t[run_start]).total_seconds() / 3600
-                    if i - run_start >= 4 and hours >= rules.stuck_hours and \
+                    if i - run_start >= 4 and hours >= max(rules.stuck_hours, 72) and \
                             (best is None or hours > best[2]):
                         best = (run_start, i - 1, hours)
                     run_start = i
@@ -269,6 +357,11 @@ def sensor_checks(fields: dict[str, FieldData], rules: Rules) -> list[dict]:
                             "value": _r(s.v[a]), "hours": _r(h, 0),
                             "from": s.t[a].astimezone(ATHENS).isoformat(timespec="minutes"),
                             "to": s.t[b].astimezone(ATHENS).isoformat(timespec="minutes")})
+            if d == "root zone":
+                pinned = sum(1 for v in s.v if v >= rules.max_cbar)
+                if pinned >= 7:
+                    out.append({"field": f, "depth": d, "kind": "at_limit", "count": pinned,
+                                "share": _r(pinned / len(s.v) * 100, 0)})
             gaps = [(s.t[i] - s.t[i - 1]).total_seconds() / 3600 for i in range(1, len(s.t))]
             if gaps and max(gaps) >= 24:
                 k = max(range(len(gaps)), key=gaps.__getitem__)
@@ -288,7 +381,22 @@ def unlogged_rises(fields: dict[str, FieldData], ws: list[Watering], rules: Rule
     out = []
     for f, fd in fields.items():
         root = fd.root_depth(rules)
-        if root is None:
+        if root is None and fd.tension is None:
+            continue
+        if fd.tension is not None and not fd.soil:
+            tv = fd.tension
+            for i in range(1, len(tv.t)):
+                a_t, b_t = tv.t[i - 1], tv.t[i]
+                d_b = b_t.astimezone(ATHENS).date()
+                if (b_t - a_t) > timedelta(days=1, hours=1) or d_b in logged[f]:
+                    continue
+                drop = tv.v[i - 1] - tv.v[i]
+                if tv.v[i - 1] <= rules.wet_cbar or drop < max(rules.drop_cbar * 2, rules.drop_frac * tv.v[i - 1] * 1.5):
+                    continue
+                if fd.rain is not None and len(fd.rain) and \
+                        fd.rain.total(a_t - timedelta(days=1), b_t + timedelta(days=1)) >= 1.0:
+                    continue
+                out.append({"field": f, "date": d_b.isoformat(), "rise": _r(drop), "depth": "root zone"})
             continue
         s = fd.soil[root]
         daily = defaultdict(list)
@@ -323,12 +431,40 @@ def duplicate_waterings(ws: list[Watering]) -> list[dict]:
 # ---------------------------------------------------------------- season & overview
 
 
-def seasons(vs: list[Verdict], ys: list[YieldRec]) -> list[dict]:
+def budgets(raw: list[dict]) -> dict[tuple[str, int], dict]:
+    """Season water budget from the irrigation planning records themselves.
+
+    Crop need = (crop evapotranspiration - effective rain) / irrigation efficiency, in mm.
+    1 mm over 1 stremma (1,000 m2) = 1 m3, so need_m3 = need_mm x area.
+    """
+    out: dict[tuple[str, int], dict] = {}
+    for x in raw:
+        f, yr = x.get("fieldId") or x.get("field_id"), x.get("year")
+        t = x.get("seasonalTotals") or {}
+        area, eff = x.get("areaStremma"), x.get("efficiency")
+        rec = {"status": x.get("status"), "reason": x.get("reason"), "season_start": x.get("seasonStart"),
+               "season_end": x.get("seasonEnd"), "etc_mm": t.get("etcMm"), "eff_rain_mm": t.get("effectiveRainMm"),
+               "rain_mm": t.get("rainMm"), "efficiency": eff, "allocated_m3": t.get("volumeM3"),
+               "target_events": x.get("targetEventCount"), "need_m3": None, "over_pct": None,
+               "area_flag": bool(x.get("areaDiscrepancy"))}
+        if (x.get("status") == "complete" and area and eff and t.get("etcMm") is not None
+                and t.get("effectiveRainMm") is not None and t.get("volumeM3") is not None):
+            need_mm = max(0.0, (t["etcMm"] - t["effectiveRainMm"]) / eff)
+            rec["need_m3"] = _r(need_mm * area, 0)
+            if need_mm * area > 0:
+                rec["over_pct"] = _r((t["volumeM3"] / (need_mm * area) - 1) * 100, 0)
+        if f is not None and yr is not None:
+            out[(str(f), int(yr))] = rec
+    return out
+
+
+def seasons(vs: list[Verdict], ys: list[YieldRec], bud: dict | None = None) -> list[dict]:
+    bud = bud or {}
     ymap = {(y.field, y.year): y for y in ys}
     groups = defaultdict(list)
     for v in vs:
         groups[(v.field, v.year)].append(v)
-    keys = set(groups) | set(ymap)
+    keys = set(groups) | set(ymap) | set(bud)
     rows = []
     for f, yr in sorted(keys):
         g = groups.get((f, yr), [])
@@ -349,6 +485,7 @@ def seasons(vs: list[Verdict], ys: list[YieldRec]) -> list[dict]:
             "yield_kg": _r(kg, 0),
             "m3_per_stremma": _r(total / y.area_stremma) if (y and y.area_stremma and total) else None,
             "kg_per_m3": _r(kg / total, 2) if (kg and total) else None,
+            "budget": bud.get((f, yr)),
         })
     # peer comparison inside the same crop and year
     peers = defaultdict(list)
@@ -376,7 +513,7 @@ def fix_list(vs: list[Verdict], checks: list[dict], unlogged: list[dict]) -> lis
                           "m3": _r(sum(v.m3 or 0 for v in g), 0),
                           "dates": [v.date for v in g][:8]})
     for c in checks:
-        if c["kind"] in ("stuck", "out_of_range"):
+        if c["kind"] in ("stuck", "out_of_range", "at_limit"):
             items.append(c)
     per_field = defaultdict(list)
     for u in unlogged:
@@ -384,7 +521,7 @@ def fix_list(vs: list[Verdict], checks: list[dict], unlogged: list[dict]) -> lis
     for f, g in per_field.items():
         items.append({"field": f, "kind": "unlogged_water", "count": len(g),
                       "dates": [u["date"] for u in g][:8]})
-    order = {"repeated_no_trace": 0, "stuck": 1, "out_of_range": 2, "unlogged_water": 3}
+    order = {"repeated_no_trace": 0, "at_limit": 1, "stuck": 2, "out_of_range": 3, "unlogged_water": 4}
     items.sort(key=lambda x: (order.get(x["kind"], 9), -(x.get("count") or x.get("hours") or 0)))
     return items
 
