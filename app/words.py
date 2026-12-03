@@ -1,0 +1,250 @@
+"""Plain sentences in Greek, Slovenian, Romanian and English.
+
+Ready-written templates always work. When a language model is configured it rewrites the
+template in a more natural way; a checker rejects any sentence that contains a number which is
+not in the computed facts, and the template is used instead.
+"""
+from __future__ import annotations
+
+import json
+import re
+
+import httpx
+
+LANGS = {"el": "Greek", "sl": "Slovenian", "ro": "Romanian", "en": "English"}
+
+LABEL = {
+    "reached_roots": {"en": "Reached the roots", "el": "Έφτασε στις ρίζες",
+                      "sl": "Doseglo korenine", "ro": "A ajuns la rădăcini"},
+    "not_needed": {"en": "Not needed", "el": "Δεν χρειαζόταν",
+                   "sl": "Ni bilo potrebno", "ro": "Nu era necesară"},
+    "shallow": {"en": "Stayed shallow", "el": "Έμεινε στην επιφάνεια",
+                "sl": "Ostalo plitvo", "ro": "A rămas la suprafață"},
+    "too_deep": {"en": "Went too deep", "el": "Πήγε πολύ βαθιά",
+                 "sl": "Odteklo pregloboko", "ro": "A trecut prea adânc"},
+    "no_trace": {"en": "No trace", "el": "Κανένα ίχνος",
+                 "sl": "Brez sledi", "ro": "Nicio urmă"},
+    "no_sensor": {"en": "Can't judge", "el": "Δεν μπορεί να κριθεί",
+                  "sl": "Ni mogoče presoditi", "ro": "Nu se poate evalua"},
+}
+
+FIELD_WORD = {"en": "Field", "el": "Χωράφι", "sl": "Njiva", "ro": "Parcela"}
+
+T = {
+    "en": {
+        "reached_roots": "{F} {f}, {date}: the watering{vol} reached the roots. Soil at {depth} rose from {before}% to {peak}% (full point {full}%).",
+        "already_full": "{F} {f}, {date}: the watering{vol} was not needed. Soil at {depth} was already at {before}%, above its full point of {full}%.",
+        "rain": "{F} {f}, {date}: the watering{vol} was not needed. {rain} mm of rain fell around that day.",
+        "shallow": "{F} {f}, {date}: the watering{vol} stayed shallow. Only the top layer got wetter; soil at {depth} stayed near {before}%. Try watering longer and less often.",
+        "too_deep": "{F} {f}, {date}: the watering{vol} went too deep. The deepest sensor rose to {deep_peak}%, above its full point of {deep_full}%, so some water drained past the roots.",
+        "no_trace": "{F} {f}, {date}: the watering{vol} left no trace. Soil at {depth} stayed at {before}% to {peak}%. Check the valve, the pipe or the log.",
+        "no_sensor": "{F} {f}, {date}: no soil readings around this watering, so it can't be judged.",
+        "vol": " of {m3} m³",
+        "suggest": " On this field, about {s} m³ has usually been enough to reach the roots.",
+    },
+    "el": {
+        "reached_roots": "{F} {f}, {date}: το πότισμα{vol} έφτασε στις ρίζες. Η υγρασία στα {depth} ανέβηκε από {before}% σε {peak}% (σημείο κορεσμού {full}%).",
+        "already_full": "{F} {f}, {date}: το πότισμα{vol} δεν χρειαζόταν. Το έδαφος στα {depth} ήταν ήδη στο {before}%, πάνω από το σημείο κορεσμού {full}%.",
+        "rain": "{F} {f}, {date}: το πότισμα{vol} δεν χρειαζόταν. Έπεσαν {rain} mm βροχής γύρω από εκείνη τη μέρα.",
+        "shallow": "{F} {f}, {date}: το πότισμα{vol} έμεινε στην επιφάνεια. Βράχηκε μόνο το πάνω στρώμα· στα {depth} η υγρασία έμεινε κοντά στο {before}%. Δοκιμάστε μεγαλύτερη διάρκεια, πιο αραιά.",
+        "too_deep": "{F} {f}, {date}: το πότισμα{vol} πήγε πολύ βαθιά. Ο βαθύτερος αισθητήρας ανέβηκε στο {deep_peak}%, πάνω από το σημείο κορεσμού {deep_full}%, άρα νερό χάθηκε κάτω από τις ρίζες.",
+        "no_trace": "{F} {f}, {date}: το πότισμα{vol} δεν άφησε ίχνος. Η υγρασία στα {depth} έμεινε από {before}% έως {peak}%. Ελέγξτε τη βάνα, τον σωλήνα ή την καταγραφή.",
+        "no_sensor": "{F} {f}, {date}: δεν υπάρχουν μετρήσεις εδάφους γύρω από αυτό το πότισμα, οπότε δεν μπορεί να κριθεί.",
+        "vol": " των {m3} m³",
+        "suggest": " Σε αυτό το χωράφι, περίπου {s} m³ συνήθως αρκούν για να φτάσει το νερό στις ρίζες.",
+    },
+    "sl": {
+        "reached_roots": "{F} {f}, {date}: zalivanje{vol} je doseglo korenine. Vlaga tal na {depth} se je dvignila s {before} % na {peak} % (polna točka {full} %).",
+        "already_full": "{F} {f}, {date}: zalivanje{vol} ni bilo potrebno. Tla na {depth} so bila že pri {before} %, nad polno točko {full} %.",
+        "rain": "{F} {f}, {date}: zalivanje{vol} ni bilo potrebno. Okoli tistega dne je padlo {rain} mm dežja.",
+        "shallow": "{F} {f}, {date}: zalivanje{vol} je ostalo plitvo. Navlažila se je le zgornja plast; na {depth} je vlaga ostala okoli {before} %. Zalivajte dlje in redkeje.",
+        "too_deep": "{F} {f}, {date}: zalivanje{vol} je odteklo pregloboko. Najgloblji senzor se je dvignil na {deep_peak} %, nad polno točko {deep_full} %, zato je del vode odtekel pod korenine.",
+        "no_trace": "{F} {f}, {date}: zalivanje{vol} ni pustilo sledi. Vlaga na {depth} je ostala med {before} % in {peak} %. Preverite ventil, cev ali zapis.",
+        "no_sensor": "{F} {f}, {date}: okoli tega zalivanja ni meritev tal, zato ga ni mogoče presoditi.",
+        "vol": " ({m3} m³)",
+        "suggest": " Na tej njivi je običajno zadostovalo približno {s} m³, da je voda dosegla korenine.",
+    },
+    "ro": {
+        "reached_roots": "{F} {f}, {date}: udarea{vol} a ajuns la rădăcini. Umiditatea solului la {depth} a crescut de la {before}% la {peak}% (punct de saturație {full}%).",
+        "already_full": "{F} {f}, {date}: udarea{vol} nu era necesară. Solul la {depth} era deja la {before}%, peste punctul de saturație de {full}%.",
+        "rain": "{F} {f}, {date}: udarea{vol} nu era necesară. În jurul acelei zile au căzut {rain} mm de ploaie.",
+        "shallow": "{F} {f}, {date}: udarea{vol} a rămas la suprafață. S-a umezit doar stratul de sus; la {depth} umiditatea a rămas în jur de {before}%. Udați mai mult timp și mai rar.",
+        "too_deep": "{F} {f}, {date}: udarea{vol} a trecut prea adânc. Senzorul cel mai adânc a urcat la {deep_peak}%, peste punctul de saturație de {deep_full}%, deci o parte din apă s-a pierdut sub rădăcini.",
+        "no_trace": "{F} {f}, {date}: udarea{vol} nu a lăsat nicio urmă. Umiditatea la {depth} a rămas între {before}% și {peak}%. Verificați robinetul, conducta sau registrul.",
+        "no_sensor": "{F} {f}, {date}: nu există măsurători ale solului în jurul acestei udări, deci nu poate fi evaluată.",
+        "vol": " de {m3} m³",
+        "suggest": " Pe această parcelă, aproximativ {s} m³ au ajuns de obicei la rădăcini.",
+    },
+}
+
+
+def fmt(x) -> str:
+    if x is None:
+        return "?"
+    x = float(x)
+    return f"{x:.0f}" if abs(x - round(x)) < 1e-9 else f"{x:.1f}"
+
+
+def _facts(v: dict) -> dict:
+    ev = v.get("evidence") or []
+    root = next((e for e in ev if e["depth"] == v.get("root_depth")), ev[-1] if ev else {})
+    deep = ev[-1] if ev else {}
+    return {
+        "f": v["field"], "date": v["date"], "m3": v.get("m3"),
+        "depth": root.get("depth", "?"), "before": root.get("before"), "peak": root.get("peak"),
+        "full": root.get("full"), "deep_peak": deep.get("peak"), "deep_full": deep.get("full"),
+        "rain": v.get("rain_mm"), "s": v.get("suggestion_m3"),
+    }
+
+
+def template(v: dict, lang: str) -> str:
+    lang = lang if lang in T else "en"
+    t = T[lang]
+    key = "rain" if (v["verdict"] == "not_needed" and v.get("reason") == "rain") else \
+        ("already_full" if v["verdict"] == "not_needed" else v["verdict"])
+    f = _facts(v)
+    vol = t["vol"].format(m3=fmt(f["m3"])) if f["m3"] else ""
+    text = t[key].format(
+        F=FIELD_WORD[lang], f=f["f"], date=f["date"], vol=vol, depth=f["depth"],
+        before=fmt(f["before"]), peak=fmt(f["peak"]), full=fmt(f["full"]),
+        deep_peak=fmt(f["deep_peak"]), deep_full=fmt(f["deep_full"]), rain=fmt(f["rain"]))
+    s, m3 = f["s"], f["m3"]
+    if s and m3 and v["verdict"] in ("not_needed", "too_deep", "no_trace") and m3 > s * 1.15:
+        text += t["suggest"].format(s=fmt(s))
+    return text
+
+
+# ---------------------------------------------------------------- number checker
+
+NUM = re.compile(r"\d+(?:[.,]\d+)?")
+
+
+def numbers_in(text: str) -> list[float]:
+    text = text.replace("\u202f", "").replace("\u00a0", "")
+    out = []
+    for m in NUM.findall(text):
+        try:
+            out.append(float(m.replace(",", ".")))
+        except ValueError:
+            pass
+    return out
+
+
+def allowed_numbers(obj) -> set[float]:
+    found: set[float] = set()
+
+    def walk(x):
+        if isinstance(x, bool) or x is None:
+            return
+        if isinstance(x, (int, float)):
+            found.add(round(float(x), 1))
+            found.add(float(round(float(x))))
+        elif isinstance(x, str):
+            for n in numbers_in(x):
+                found.add(round(n, 1))
+        elif isinstance(x, dict):
+            for k, v in x.items():
+                walk(k)
+                walk(v)
+        elif isinstance(x, (list, tuple)):
+            for v in x:
+                walk(v)
+
+    walk(obj)
+    return found
+
+
+def numbers_ok(text: str, facts) -> tuple[bool, list[float]]:
+    allowed = allowed_numbers(facts)
+    bad = [n for n in numbers_in(text)
+           if round(n, 1) not in allowed and float(round(n)) not in allowed]
+    return (not bad), bad
+
+
+# ---------------------------------------------------------------- language model
+
+SYSTEM = (
+    "You write for farmers and agronomists. Rewrite the given sentence in {lang} so it sounds "
+    "natural and plain. Keep the meaning exactly. Use only numbers that appear in the facts. "
+    "Rain in the facts already fell; never call it a forecast. A farm field is 'Χωράφι' in Greek, "
+    "'njiva' in Slovenian, 'parcelă' in Romanian. One or two short sentences. No markdown."
+)
+
+
+class Writer:
+    def __init__(self, base_url: str, api_key: str, model: str, timeout: float = 20.0):
+        self.base_url = base_url.rstrip("/")
+        self.api_key = api_key
+        self.model = model
+        self.timeout = timeout
+        self.stats = {"calls": 0, "accepted": 0, "rejected": 0, "errors": 0}
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.base_url and self.api_key and self.model)
+
+    def chat(self, system: str, user: str, max_tokens: int = 300) -> str | None:
+        if not self.enabled:
+            return None
+        self.stats["calls"] += 1
+        try:
+            r = httpx.post(
+                f"{self.base_url}/chat/completions",
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                json={"model": self.model, "temperature": 0.2, "max_tokens": max_tokens,
+                      "messages": [{"role": "system", "content": system},
+                                   {"role": "user", "content": user}]},
+                timeout=self.timeout,
+            )
+            r.raise_for_status()
+            return (r.json()["choices"][0]["message"]["content"] or "").strip()
+        except (httpx.HTTPError, KeyError, IndexError, ValueError):
+            self.stats["errors"] += 1
+            return None
+
+    def sentence(self, v: dict, lang: str) -> dict:
+        base = template(v, lang)
+        return _cached(self, json.dumps(v, sort_keys=True, default=str), lang, base)
+
+    def answer(self, question: str, facts: dict, lang: str) -> dict:
+        system = (
+            "You answer questions about irrigation on the Greek pilot farms, ONLY from the JSON "
+            f"facts provided. Answer in {LANGS.get(lang, 'English')}, in at most three plain "
+            "sentences. Use only numbers that appear in the facts. If the facts do not answer "
+            "the question, say so plainly. Rain in the facts already fell. No markdown."
+        )
+        user = f"Facts: {json.dumps(facts, default=str)[:14000]}\n\nQuestion: {question}"
+        out = self.chat(system, user, max_tokens=400)
+        if not out:
+            return {"text": None, "source": "unavailable"}
+        ok, bad = numbers_ok(out, facts)
+        if not ok:
+            self.stats["rejected"] += 1
+            return {"text": None, "source": "rejected", "unsupported_numbers": bad}
+        self.stats["accepted"] += 1
+        return {"text": out, "source": "model"}
+
+
+_cache: dict[tuple[str, str], dict] = {}
+
+
+def _cached(w: Writer, vkey: str, lang: str, base: str) -> dict:
+    k = (vkey, lang)
+    if k in _cache:
+        return _cache[k]
+    res = {"text": base, "source": "template"}
+    if w.enabled:
+        v = json.loads(vkey)
+        out = w.chat(SYSTEM.format(lang=LANGS.get(lang, "English")),
+                     f"Facts: {vkey}\nSentence: {base}")
+        if out:
+            ok, bad = numbers_ok(out, {"facts": v, "base": base})
+            if ok:
+                w.stats["accepted"] += 1
+                res = {"text": out, "source": "model", "template": base}
+            else:
+                w.stats["rejected"] += 1
+                res = {"text": base, "source": "template", "rejected": out,
+                       "unsupported_numbers": bad}
+    _cache[k] = res
+    return res

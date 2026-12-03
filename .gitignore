@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.local
+dashboard/node_modules/
+*.tar
+*.zip
+IDEA.md
+RESEARCH.md
+PLAN.md

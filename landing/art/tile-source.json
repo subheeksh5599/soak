@@ -1,0 +1,32 @@
+{
+ "id": "5eda5e3463972c362fbc4e39-205",
+ "field": "5eda5e3463972c362fbc4e39",
+ "ts": "2025-06-11T00:00:00+00:00",
+ "date": "2025-06-11",
+ "time": null,
+ "year": 2025,
+ "m3": 4450.58,
+ "verdict": "reached_roots",
+ "reason": "tension_fell",
+ "root_depth": "root zone",
+ "evidence": [
+  {
+   "depth": "root zone",
+   "unit": "cbar",
+   "before": 22.6,
+   "peak": 6.7,
+   "rise": 15.9,
+   "full": 10.0,
+   "refill": 30.0
+  }
+ ],
+ "rain_mm": 0.0,
+ "ref": "row 23, event 1",
+ "suggestion_m3": 4176.0,
+ "resolution": "hourly",
+ "rain_source": "field rain gauge",
+ "rain_town": null,
+ "field_label": "O5.1b",
+ "label": "Reached the roots",
+ "sentence": "Field O5.1b, 2025-06-11: the planned watering of 4451 m³ reached the roots. Soil tension fell from 22.6 to 6.7 cbar (lower means wetter)."
+}
