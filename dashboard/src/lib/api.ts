@@ -143,6 +143,7 @@ export interface Overview {
   m3_judged: number | null
   counts: Record<VerdictKey, number>
   worst: { field: string; label?: string; year: number; no_trace: number; m3_no_sign: number | null } | null
+  unjudged?: { total: number; no_sensor_on_field: number; no_readings: number; sensor_at_limit: number; other: number }
   budget?: { seasons: number; over_10: number; allocated_m3: number; need_m3: number }
   refine?: Refine
   readings: number
@@ -162,6 +163,16 @@ export interface FieldRow {
   years: number[]
   depths: string[]
   has_rain: boolean
+}
+
+export interface FieldAdvice {
+  field: string
+  label: string
+  year: number
+  text: string
+  sentences: string[]
+  source: string
+  facts: Record<string, unknown>
 }
 
 export interface FieldDetail {

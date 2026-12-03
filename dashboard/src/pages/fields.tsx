@@ -3,7 +3,7 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Empty, VerdictChip } from "@/components/verdict"
-import { api, fmt, useStore, VERDICT_COLOR, type FieldDetail, type WateringDetail } from "@/lib/api"
+import { api, fmt, useStore, VERDICT_COLOR, type FieldAdvice, type FieldDetail, type WateringDetail } from "@/lib/api"
 import { go, href } from "@/lib/router"
 import { NotReady, fixText } from "./overview"
 import { useT } from "@/lib/i18n"
@@ -84,6 +84,14 @@ function FieldView({ field, watering }: { field: string; watering?: string }) {
   const years = useMemo(() => [...new Set((data?.verdicts ?? []).map((v) => v.year))].sort(), [data])
   const vs = useMemo(() => (data?.verdicts ?? []).filter((v) => !year || v.year === year), [data, year])
   const depths = Object.keys(data?.series.depths ?? {})
+  const [advice, setAdvice] = useState<FieldAdvice | null>(null)
+  useEffect(() => {
+    setAdvice(null)
+    if (!year) return
+    api<FieldAdvice>(`/field/${encodeURIComponent(field)}/advice?year=${year}&lang=${lang}`)
+      .then(setAdvice)
+      .catch(() => setAdvice(null))
+  }, [field, year, lang])
   const isTension = data?.series.unit === "cbar"
   const chart = useMemo(() => {
     if (!data) return []
@@ -239,6 +247,16 @@ function FieldView({ field, watering }: { field: string; watering?: string }) {
                     k={t("s.rank", { crop: crop(season.crop) })}
                     v={t("s.rankValue", { rank: season.peer_rank, count: season.peer_count, median: fmt(season.peer_median_kg_per_m3, 2) })}
                   />
+                )}
+                {advice && advice.year === season.year && (
+                  <div className="mt-3 rounded-md border-s-4 border-primary bg-primary/10 px-3 py-2">
+                    <p className="text-xs font-semibold tracking-wide uppercase">{t("s.next")}</p>
+                    <div className="mt-1 grid gap-1">
+                      {advice.sentences.map((s, i) => (
+                        <p key={i}>{s}</p>
+                      ))}
+                    </div>
+                  </div>
                 )}
               </CardContent>
             </Card>

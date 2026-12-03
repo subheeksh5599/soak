@@ -77,6 +77,17 @@ export function OverviewPage() {
               unjudged: fmt(o.waterings_logged - o.waterings_judged),
             })}
           </p>
+          {o.unjudged && o.unjudged.total > 0 && (
+            <p className="mt-1 text-sm opacity-70">
+              {t("ov.unjudged", {
+                total: o.unjudged.total,
+                noSensor: o.unjudged.no_sensor_on_field,
+                noReadings: o.unjudged.no_readings,
+                atLimit: o.unjudged.sensor_at_limit,
+                other: o.unjudged.other > 0 ? t("ov.unjudgedOther", { n: o.unjudged.other }) : "",
+              })}
+            </p>
+          )}
           {o.refine && o.refine.status === "running" && (
             <p className="mt-2 text-xs opacity-70">
               {t("ov.refine", { done: fmt(o.refine.done), total: fmt(o.refine.total), changed: fmt(o.refine.changed) })}
