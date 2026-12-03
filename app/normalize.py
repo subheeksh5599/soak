@@ -57,7 +57,8 @@ SKIP_NUMERIC = re.compile(r"(^|_)(id|lat|lon|lng|latitude|longitude|year|page|x|
 
 
 def norm_key(k: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "_", str(k).strip().lower()).strip("_")
+    k = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", str(k).strip())  # fieldId -> field_Id
+    return re.sub(r"[^a-z0-9]+", "_", k.lower()).strip("_")
 
 
 def flatten(rec: dict, prefix: str = "") -> dict:
@@ -262,7 +263,7 @@ def yields(rows: list[dict], fmap: dict | None = None) -> list[YieldRec]:
             yr = ts.year if ts else None
         if fid is None or yr is None:
             continue
-        crop = str(pick(r, ("crop_type", "crop", "cultivation", "crop_name", "species")) or "")
+        crop = str(pick(r, ("normalized_crop", "crop_type", "crop", "cultivation", "crop_name", "species")) or "")
         area = to_float(pick(r, ("field_area", "area_stremma", "area_stremmata", "area", "stremma",
                                  "stremmata")))
         per = to_float(pick(r, ("yield_per_stremma", "yield_kg_per_stremma", "yield_per_stremma_kg",

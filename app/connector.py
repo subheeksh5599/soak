@@ -29,6 +29,7 @@ class FetchReport:
     error: str = ""
     sample: list[dict] = field(default_factory=list)
     truncated: bool = False
+    meta: dict = field(default_factory=dict)
 
     def public(self) -> dict:
         return {
@@ -42,6 +43,7 @@ class FetchReport:
             "error": self.error,
             "truncated": self.truncated,
             "sample": self.sample[:3],
+            "meta": self.meta,
         }
 
 
@@ -51,7 +53,8 @@ def extract_records(payload: Any) -> tuple[list[dict], int | None]:
         return [r for r in payload if isinstance(r, dict)], None
     if not isinstance(payload, dict):
         return [], None
-    total = payload.get("total") or payload.get("totalCount") or payload.get("count")
+    meta = payload.get("meta") if isinstance(payload.get("meta"), dict) else {}
+    total = payload.get("total") or payload.get("totalCount") or payload.get("count") or meta.get("total")
     total = int(total) if isinstance(total, (int, float)) else None
     for k in LIST_KEYS:
         v = payload.get(k)
@@ -78,14 +81,15 @@ def fetch(source: Source, settings: Settings, client: httpx.Client | None = None
     t0 = time.monotonic()
     rows: list[dict] = []
     try:
-        page = 1
-        paginated = None
+        page, offset = 1, 0
         while page <= settings.max_pages:
             params = dict(source.params)
             params.update(extra or {})
-            if paginated is not False:
-                params.setdefault("page", page)
-                params.setdefault("pageSize", settings.page_size)
+            # The pilot APIs page with limit/offset; others with page/pageSize. Send both.
+            params.setdefault("limit", settings.page_size)
+            params.setdefault("offset", offset)
+            params.setdefault("page", page)
+            params.setdefault("pageSize", settings.page_size)
             r = client.get(source.endpoint, params=params, headers=_auth_header(source.token))
             r.raise_for_status()
             body = r.json()
@@ -94,15 +98,13 @@ def fetch(source: Source, settings: Settings, client: httpx.Client | None = None
             if page == 1:
                 rep.sample = recs[:3]
                 rep.total = total
-                paginated = isinstance(body, dict) and ("page" in body or total is not None)
+                if isinstance(body, dict) and isinstance(body.get("meta"), dict):
+                    rep.meta = {k: v for k, v in body["meta"].items() if not isinstance(v, list)}
             rows.extend(recs)
-            if not paginated or not recs:
-                break
-            if total is not None and len(rows) >= total:
-                break
-            if len(recs) < int(params.get("pageSize", settings.page_size)):
+            if not recs or total is None or len(rows) >= total:
                 break
             page += 1
+            offset += len(recs)
         else:
             rep.truncated = True
         rep.ok = True
