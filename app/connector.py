@@ -71,7 +71,7 @@ def _auth_header(token: str) -> dict:
 
 
 def fetch(source: Source, settings: Settings, client: httpx.Client | None = None,
-          extra: dict | None = None) -> tuple[list[dict], FetchReport]:
+          extra: dict | None = None, on_meta=None) -> tuple[list[dict], FetchReport]:
     rep = FetchReport(key=source.key, endpoint=source.endpoint)
     if not source.configured:
         rep.error = "not configured"
@@ -98,6 +98,8 @@ def fetch(source: Source, settings: Settings, client: httpx.Client | None = None
             body = r.json()
             recs, total = extract_records(body)
             rep.pages += 1
+            if on_meta is not None and isinstance(body, dict) and isinstance(body.get("meta"), dict):
+                on_meta(body["meta"])  # full meta incl. lists (e.g. per-field sources/prefecture)
             if page == 1:
                 rep.sample = recs[:3]
                 rep.total = total

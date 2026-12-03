@@ -10,6 +10,7 @@ from typing import Any, Iterable
 from zoneinfo import ZoneInfo
 
 from .normalize import Reading, Watering, YieldRec
+from .weather import FIELD_GAUGE
 
 ATHENS = ZoneInfo("Europe/Athens")
 
@@ -104,6 +105,24 @@ class FieldData:
     points: dict = field(default_factory=dict)    # depth key -> {"full", "refill"}
     rain: Series | None = None
     tension: Series | None = None
+    public_rain: Series | None = None      # Open-Meteo archive at the prefecture capital
+    public_rain_source: str | None = None  # its citation, e.g. "Open-Meteo archive at Larisa (prefecture capital)"
+    public_rain_town: str | None = None
+
+    def rain_between(self, a: datetime, b: datetime) -> tuple[float | None, str | None, str | None]:
+        """(mm, source, town): the field's own gauge if it has readings in [a, b], else public rain.
+
+        Never invents rain: no readings from either source gives (None, None, None).
+        """
+        if self.rain is not None and len(self.rain):
+            ts, vs = self.rain.window(a, b)
+            if ts:
+                return _r(sum(vs)), FIELD_GAUGE, None
+        if self.public_rain is not None and len(self.public_rain):
+            ts, vs = self.public_rain.window(a, b)
+            if ts:
+                return _r(sum(vs)), self.public_rain_source, self.public_rain_town
+        return None, None, None
 
     def depths(self) -> list:
         num = sorted([d for d in self.soil if isinstance(d, (int, float))])
@@ -178,6 +197,8 @@ class Verdict:
     ref: str
     suggestion_m3: float | None = None
     resolution: str = "daily"     # "hourly" once re-checked against hourly readings
+    rain_source: str | None = None  # "field rain gauge" | "Open-Meteo archive at <town> (prefecture capital)"
+    rain_town: str | None = None    # set when the rain came from the public archive
 
     def public(self) -> dict:
         return self.__dict__.copy()
@@ -210,16 +231,14 @@ def judge(w: Watering, fd: FieldData | None, rules: Rules, idx: int) -> Verdict:
                    "before": _r(b[1]) if b else None, "peak": _r(p[1]) if p else None,
                    "rise": _r(p[1] - b[1]) if (b and p) else None,
                    "full": _r(pts["full"]), "refill": _r(pts["refill"])})
-    rain = None
-    if fd.rain is not None and len(fd.rain):
-        rain = _r(fd.rain.total(t0 - timedelta(hours=24), t0 + after_span))
+    rain, rain_src, rain_town = fd.rain_between(t0 - timedelta(hours=24), t0 + after_span)
     root = fd.root_depth(rules)
     by = {e["key"]: e for e in ev}
     usable = [e for e in ev if e["rise"] is not None]
     for e in ev:
         e.pop("key")
     common: dict[str, Any] = dict(**base, root_depth=depth_label(root) if root is not None else None,
-                  evidence=ev, rain_mm=rain)
+                  evidence=ev, rain_mm=rain, rain_source=rain_src, rain_town=rain_town)
     if not usable:
         return Verdict(**common, verdict="no_sensor",
                        reason="the sensor sent no readings around this watering")
@@ -250,15 +269,15 @@ def judge_tension(w: Watering, fd: FieldData, rules: Rules, base: dict) -> Verdi
     s = fd.tension
     b = s.last_before(day0, timedelta(days=2))
     ts, vs = s.window(day0, day0 + timedelta(days=3), right_closed=False)
-    rain = None
-    if fd.rain is not None and len(fd.rain):
-        rain = _r(fd.rain.total(day0 - timedelta(days=1), day0 + timedelta(days=2) - timedelta(seconds=1)))
+    rain, rain_src, rain_town = fd.rain_between(day0 - timedelta(days=1),
+                                                day0 + timedelta(days=2) - timedelta(seconds=1))
     ev = [{"depth": "root zone", "unit": "cbar", "before": _r(b[1]) if b else None,
            "peak": _r(min(vs)) if vs else None, "rise": None,
            "full": rules.wet_cbar, "refill": rules.dry_cbar}]
     if b and vs:
         ev[0]["rise"] = _r(b[1] - min(vs))
-    common: dict[str, Any] = dict(**base, root_depth="root zone", evidence=ev, rain_mm=rain)
+    common: dict[str, Any] = dict(**base, root_depth="root zone", evidence=ev, rain_mm=rain,
+                                  rain_source=rain_src, rain_town=rain_town)
     if not b or not vs:
         return Verdict(**common, verdict="no_sensor", reason="the sensor sent no readings around this watering")
     before, after = b[1], min(vs)
@@ -274,7 +293,7 @@ def judge_tension(w: Watering, fd: FieldData, rules: Rules, base: dict) -> Verdi
 
 
 def rejudge_hourly(v: Verdict, hourly: list[tuple[datetime, float]], rain_mm: float | None,
-                   rules: Rules) -> Verdict:
+                   rules: Rules, rain_source: str | None = None) -> Verdict:
     """Re-judge one watering from hourly tension (3-hour rolling median against single-hour spikes)."""
     pts = sorted(hourly)
     if len(pts) < 6:
@@ -290,8 +309,11 @@ def rejudge_hourly(v: Verdict, hourly: list[tuple[datetime, float]], rain_mm: fl
     t_min, a = min(after, key=lambda x: x[1])
     ev = [dict(v.evidence[0], before=_r(b), peak=_r(a), rise=_r(b - a))]
     base = {k: getattr(v, k) for k in ("id", "field", "ts", "date", "time", "year", "m3", "ref", "suggestion_m3")}
-    common: dict[str, Any] = dict(**base, root_depth="root zone", evidence=ev,
-                                  rain_mm=rain_mm if rain_mm is not None else v.rain_mm)
+    if rain_mm is not None:   # hourly gauge readings for this window
+        rain_kw = dict(rain_mm=rain_mm, rain_source=rain_source or FIELD_GAUGE, rain_town=None)
+    else:                     # keep the daily figure and its source (gauge or public archive)
+        rain_kw = dict(rain_mm=v.rain_mm, rain_source=v.rain_source, rain_town=v.rain_town)
+    common: dict[str, Any] = dict(**base, root_depth="root zone", evidence=ev, **rain_kw)
     if b >= rules.max_cbar and a >= rules.max_cbar:
         out = Verdict(**common, verdict="no_sensor", reason="sensor_at_limit")
     elif common["rain_mm"] is not None and common["rain_mm"] >= rules.rain_mm:
