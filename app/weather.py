@@ -11,6 +11,7 @@ if a request fails the prefecture simply has no public rain and the error is rep
 from __future__ import annotations
 
 import json
+import os
 import time
 import unicodedata
 from datetime import datetime, timezone
@@ -21,7 +22,7 @@ import httpx
 
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 ATHENS = ZoneInfo("Europe/Athens")
-CACHE_DIR = Path(__file__).resolve().parent.parent / ".cache"
+CACHE_DIR = Path(os.environ.get("SOAK_CACHE_DIR") or Path(__file__).resolve().parent.parent / ".cache")
 CACHE_FILE = CACHE_DIR / "open-meteo-rain.json"
 START, END = "2020-01-01", "2025-12-31"
 FIELD_GAUGE = "field rain gauge"
@@ -91,10 +92,14 @@ def _load_cache() -> dict:
 
 
 def _save_cache(c: dict) -> None:
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = CACHE_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(c))
-    tmp.replace(CACHE_FILE)
+    """Best effort: a read-only disk only means the next start fetches again."""
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = CACHE_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(c))
+        tmp.replace(CACHE_FILE)
+    except OSError:
+        pass
 
 
 def _fetch_one(client: httpx.Client, lat: float, lon: float) -> tuple[list[str], list]:

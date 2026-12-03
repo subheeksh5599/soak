@@ -17,6 +17,9 @@ RUN groupadd --system --gid 10001 soak \
     && useradd --system --uid 10001 --gid soak --no-create-home --shell /usr/sbin/nologin soak
 
 COPY --chown=soak:soak app ./app
+# public rain cache (Open-Meteo); writable by the app user, rebuilt on first start
+RUN mkdir -p /srv/.cache && chown soak:soak /srv/.cache
+ENV SOAK_CACHE_DIR=/srv/.cache
 
 USER 10001:10001
 
