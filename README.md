@@ -15,7 +15,7 @@
 
 </div>
 
-Soak is an agent that reads three Greek precision-agriculture pilot datasets through the DS2 Connector: the irrigation plan, the soil and weather sensors, and the crop yields. For every planned watering it looks at the Watermark soil sensor on that field and says one of four things: the water reached the roots, it was not needed, it left no sign in the soil, or it can't be judged. It says it in Greek, Slovenian, Romanian or English. Every number is computed in code. A language model, when one is configured, may only reword a sentence, and a checker throws the rewording away if it contains a number that is not in the facts.
+Soak is an agent that reads three Greek precision-agriculture pilot datasets through the DS2 Connector: the irrigation plan, the soil and weather sensors, and the crop yields. For every planned watering it looks at the Watermark soil sensor on that field and says one of four things: the water reached the roots, it was not needed, it left no sign in the soil, or it can't be judged. When a field's own rain gauge has no reading, it takes public rain from the Open-Meteo archive at the prefecture's capital, and says so. It says it in Greek, Slovenian, Romanian or English. Every number is computed in code. A language model, when one is configured, may only reword a sentence or answer a question from computed facts, and a checker throws the reply away if it contains a number that is not in the facts.
 
 ```
 planned watering  +  soil tension before and after  =  one verdict, in the farmer's language
@@ -25,18 +25,20 @@ planned watering  +  soil tension before and after  =  one verdict, in the farme
 
 ## Live status
 
-Read from the running server's own API (`/api/status`, `/api/overview?lang=en`, `/api/seasons`), data loaded at 2026-12-03 10:26 UTC.
+Read from the running server's own API (`/api/status`, `/api/overview?lang=en`), data loaded at 2026-12-03 11:30 UTC.
 
 | Surface | Status | The evidence |
 |---|---|---|
 | Irrigation plan via the Connector | Live | 1,584 records, 2 pages, `total_reported` 1,584 |
 | Soil and weather sensors via the Connector | Live | 124,972 daily rows over 27 pages, one request range per season 2020–2025 |
 | Crop yields via the Connector | Live | 1,584 records |
-| Separate weather dataset | Not configured | `configured.weather: false` |
+| Public rain | Live | Open-Meteo Historical Weather API (ERA5 reanalysis), hourly rain at each prefecture's capital town, 14 prefectures, 736,512 hourly rows for 2020–2025. Used only when the field's own rain gauge has no reading around a watering |
+| Rain citations | Live | Of 2,259 judged waterings, 1,419 cite the field rain gauge, 840 cite Open-Meteo, 0 have no rain data. 73 were "not needed" because of public rain |
+| Connector weather dataset | None offered | The catalog offers no separate weather dataset, so public rain is used instead. `configured.weather` is `true` because public rain is on |
 | Verdicts | Live | 7,260 planned waterings logged, 2,259 judged on 158 fields, 2020–2025 |
-| Hourly re-check | Done | 2,818 of 2,818 re-checked, 616 verdicts changed, 0 errors |
+| Hourly re-check | Done | 2,818 of 2,818 re-checked, 602 verdicts changed, 0 errors |
 | Season water budget | Live | 404 of 1,068 complete seasons allocated more than 10% above crop need |
-| Language model rewording | On | `writer.enabled: true`; rejected rewordings are counted in `writer.rejected` |
+| Language model (Ask and rewording) | On | `openai/gpt-oss-120b` first, then a fallback chain of 8 models across Groq and OpenRouter free tiers and a third OpenAI-compatible provider. Since start: 8 calls, 7 accepted, 1 rejected by the number checker, 0 errors |
 | Landing page | Live | `/` |
 | Dashboard | Live | `/dashboard/` |
 
@@ -72,8 +74,8 @@ An irrigation plan says a field got 915 m³ on 22 July. The soil sensor on that 
 With the server running on port 8000:
 
 ```
-$ curl -s 'http://127.0.0.1:8000/api/overview?lang=en' | jq -c '.overview | {waterings_logged, waterings_judged, fields_judged, years, counts, budget, refine}'
-{"waterings_logged":7260,"waterings_judged":2259,"fields_judged":158,"years":[2020,2025],"counts":{"reached_roots":707,"not_needed":392,"shallow":0,"too_deep":0,"no_trace":1160,"no_sensor":5001},"budget":{"seasons":1068,"over_10":404,"allocated_m3":7495071,"need_m3":6731602},"refine":{"status":"done","done":2818,"total":2818,"changed":616,"errors":0}}
+$ curl -s 'http://127.0.0.1:8000/api/overview?lang=en' | jq -c '.overview | {waterings_logged, waterings_judged, fields_judged, years, counts, m3_judged, m3_wasted, budget, refine}'
+{"waterings_logged":7260,"waterings_judged":2259,"fields_judged":158,"years":[2020,2025],"counts":{"reached_roots":690,"not_needed":457,"shallow":0,"too_deep":0,"no_trace":1112,"no_sensor":5001},"m3_judged":2364849.0,"m3_wasted":1354452.0,"budget":{"seasons":1068,"over_10":404,"allocated_m3":7495071,"need_m3":6731602},"refine":{"status":"done","done":2818,"total":2818,"changed":602,"errors":0}}
 ```
 
 One watering, in English and Greek:
@@ -118,7 +120,7 @@ Watermark sensors report soil water tension in cbar. Lower means wetter.
 |---|---|
 | Can't judge | No readings around the watering, or no sensor on the field |
 | Can't judge (sensor at limit) | Before and after are both at or above 199 cbar, the sensor's ceiling |
-| Not needed | 5 mm or more of rain fell around that day |
+| Not needed | 5 mm or more of rain fell around that day (field rain gauge first, else public rain at the prefecture capital) |
 | Not needed | Soil already wet: 10 cbar or less before the watering |
 | Reached the roots | Tension fell by at least 3 cbar **and** at least 20% of the reading before |
 | No sign in the soil | Anything else |
@@ -144,7 +146,11 @@ The model is optional. With `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` unset,
 With a model configured:
 
 - **Per watering**, the model gets the computed facts and the template sentence and is asked to reword it. `app/words.py` pulls every number out of the reply and checks it against the facts. One number that isn't there and the reply is dropped; the template is shown instead. The API returns which one you got (`"source": "model"` or `"template"`) and, when rejected, the numbers that failed.
-- **On the Ask page**, the model answers a free question from a JSON bundle of the computed overview, seasons, fix list and up to 250 judged waterings. The same number check runs. A rejected answer is not shown; the page reports it was rejected.
+- **On the Ask page**, the model answers from small, question-shaped facts built in `_ask_facts` in `app/main.py`: the overview, verdicts by year (with "not needed" split into rain and soil already wet), by crop, the 25 field-years with the most "no sign" waterings, the 12 seasons most over need, and the waterings of any field named in the question (up to 60, each with its rain and rain source). A year in the question narrows all of it. The facts stay small because the free model tiers allow about 8k tokens a minute.
+- **The number checker runs on every answer.** A rejected answer is not shown; the page reports it was rejected and which numbers failed.
+- **Fallback chain.** When a model is rate limited, errors or returns nothing, the next route is tried: `openai/gpt-oss-120b`, then `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` on the Groq free tier, then `nvidia/nemotron-3-ultra-550b-a55b:free`, `google/gemma-4-31b-it:free` and `google/gemma-4-26b-a4b-it:free` on the OpenRouter free tier, then `free/deepseek-v4.1-flash`, `free/glm-5.3-flash` and `free/qwen-3.8-max` on a third OpenAI-compatible provider. When every route fails, the answer says so and lists each model's error.
+- **Field names in an answer are links.** A name like A57.1 opens that field's page.
+- **The chat is kept across pages and reloads.** The last 40 answered turns are stored in the browser's `localStorage`.
 
 ## Architecture
 
@@ -156,9 +162,11 @@ flowchart TB
     S["Greek Soil and Weather Sensor Data<br/>Watermark cbar, rain"]
     Y["Greek Crop Yield Data"]
   end
+  OM["Open-Meteo archive<br/>rain at prefecture capitals"]
   subgraph Server["Soak server (FastAPI)"]
     direction LR
     C["connector.py<br/>paged fetch, fetch reports"]
+    WX["weather.py<br/>public rain, cached"]
     N["normalize.py<br/>records to waterings, readings, yields"]
     E["engine.py<br/>verdicts, budget, checks"]
     ST["state.py<br/>in-memory results, hourly re-check"]
@@ -170,10 +178,11 @@ flowchart TB
     L["Landing /"]
     D["Dashboard /dashboard/"]
   end
-  LLM["Optional language model<br/>OpenAI-compatible chat API"]
+  LLM["Optional language model<br/>OpenAI-compatible, fallback chain"]
   I --> C
   S --> C
   Y --> C
+  OM --> WX --> ST
   C --> N --> E --> ST --> M
   W --> M
   W -.reword, checked.-> LLM
@@ -181,14 +190,14 @@ flowchart TB
   M --> D
 ```
 
-Data crosses into Soak only through the Connector endpoints, each with its own token. Nothing is written to disk: results live in memory and are rebuilt on start or on `POST /api/refresh`.
+Pilot data crosses into Soak only through the Connector endpoints, each with its own token. Public rain comes from the keyless Open-Meteo archive and is cached in `.cache/` so a restart does not fetch it again. Everything else lives in memory and is rebuilt on start or on `POST /api/refresh`.
 
 ## HTTP surface
 
 | Route | What it returns |
 |---|---|
 | `GET /healthz` | `{ok, status}` |
-| `GET /api/status` | Load status, per-dataset fetch reports, which sources are configured, rules, hourly re-check progress, model on/off and accept/reject counts |
+| `GET /api/status` | Load status, per-dataset fetch reports (public rain coverage and rain citation counts under `weather`), which sources are configured, rules, hourly re-check progress, model name, fallback model names and accept/reject counts |
 | `POST /api/refresh` | Reloads all data in the background |
 | `GET /api/raw/{dataset}` | Fetch report plus the first records as the Connector returned them |
 | `GET /api/overview?lang=` | Totals, verdict counts, worst field-season, fix list, budget summary |
@@ -196,7 +205,7 @@ Data crosses into Soak only through the Connector endpoints, each with its own t
 | `GET /api/field/{id}?lang=&year=` | Verdicts with sentences, season rows, daily series, checks, unlogged wetting days |
 | `GET /api/watering/{id}?lang=` | One watering: evidence window, template sentence, model sentence or why it was rejected |
 | `GET /api/seasons` | Season cards with the water budget |
-| `POST /api/ask` | `{question, lang, field}` answered from computed facts, number-checked |
+| `POST /api/ask` | `{question, lang, field}` answered from question-shaped computed facts, number-checked |
 
 ## The dashboard
 
@@ -207,7 +216,7 @@ At `/dashboard/`, with a language switch in the header (Ελληνικά, Sloven
 | Overview | Waterings logged and judged, verdict counts, the season water budget, hourly re-check progress, fields where waterings most often left no trace, the fix list |
 | Fields & waterings | Searchable field list, soil tension chart per season, every watering with its verdict, before / lowest after / fell by, and the sentence |
 | Season card | Water against harvest field by field: allocated, crop needed, over need, yield per stremma, rank in crop |
-| Ask | Free questions with example prompts, answered only from computed facts |
+| Ask | Free questions with example prompts, answered only from computed facts. Field names link to the field page; the chat survives page changes and reloads |
 | Data & checks | Fetch report per dataset, raw records, the rules Soak uses, data checks, model status |
 
 The dashboard UI is built from shadcn components. Their MIT licence is in `dashboard/LICENSE-shadcnstore`.
@@ -218,18 +227,20 @@ The dashboard UI is built from shadcn components. Their MIT licence is in `dashb
 |---|---|
 | Planned waterings logged | 7,260 |
 | Judged (sensor data around them) | 2,259, on 158 fields, 2020–2025 |
-| Reached the roots | 707 |
-| Not needed | 392 |
-| No sign in the soil | 1,160 |
+| Reached the roots | 690 |
+| Not needed | 457 |
+| No sign in the soil | 1,112 |
 | Not judged | 5,001 |
-| Hourly re-check | changed 616 of 2,818 daily verdicts |
+| Water judged | 2,364,849 m³, of which 1,354,452 m³ was in waterings judged no sign or not needed |
+| Rain cited | 1,419 from the field gauge, 840 from Open-Meteo, 0 with no rain data |
+| Hourly re-check | changed 602 of 2,818 daily verdicts |
 | Seasons allocated >10% above need | 404 of 1,068 |
 | Field-season with most "no sign" | A57.1, 2021: 9 waterings |
 
 ## Honest limits
 
 - **Allocations, not applied water.** "No sign in the soil" can mean the watering never happened, a valve failed, or one sensor in one spot missed it. Soak names all three and does not pick.
-- **No separate rain dataset is configured.** Rain comes only from the rain gauge readings inside the sensor dataset. On fields without them there is no rain check, so a watering that fell on a rainy day can be credited with wetting the soil when the rain did it.
+- **Public rain is regional, not the field.** When a field's own gauge has no reading, Soak uses Open-Meteo rain at the prefecture's capital town. That is ERA5 reanalysis on a grid of about 10 km, so a local shower can be missed or a dry field credited with rain. Every rain figure names its source. 55 fields have no prefecture in the sensor API, so they get no public rain.
 - **Most waterings are not judged.** 5,001 of 7,260 have no usable readings around them or a sensor pinned at its limit.
 - **The thresholds are assumptions.** 10 cbar for wet, a 3 cbar and 20% fall for "reached", 199 cbar for the sensor ceiling and 5 mm of rain are common rules of thumb for Watermark sensors, not values calibrated on these fields. The tension thresholds are fixed in `app/engine.py`; only the rain threshold (`SOAK_RAIN_MM`) is an environment variable.
 - **One sensor per field.** Tension at one spot stands in for the whole field.
@@ -239,8 +250,9 @@ The dashboard UI is built from shadcn components. Their MIT licence is in `dashb
 ## Security
 
 - Connector tokens and the model key are read from environment variables only and never returned by the API. `/api/status` reports `configured: true/false`, not the value.
-- Nothing is written to disk. Data stays in the server's memory.
+- Pilot data is not written to disk. It stays in the server's memory. Only the public Open-Meteo rain is cached, in `.cache/`.
 - The Ask endpoint truncates questions to 500 characters and sends the model only computed facts.
+- `/api/status` lists model names only, never provider keys or URLs.
 
 ## Tech stack
 
@@ -255,11 +267,12 @@ app/
   normalize.py   raw records to waterings, readings, yields
   engine.py      verdict rules, hourly re-judge, budget, data checks
   state.py       loads data, holds results in memory, runs the hourly re-check
-  words.py       sentences in 4 languages, number checker, model calls
+  weather.py     public rain from the Open-Meteo archive, one point per prefecture capital
+  words.py       sentences in 4 languages, number checker, model calls with fallback routes
   main.py        HTTP API and static pages
   static/        built landing page and dashboard
 dashboard/       React source for /dashboard/ (builds into app/static/dashboard)
-landing/         build script and art for the landing page
+landing/         art for the landing page
 ```
 
 ## Run it locally
@@ -284,14 +297,15 @@ Environment variables (from `app/config.py`). Endpoints and tokens come from the
 | `SOAK_IRRIGATION_ENDPOINT`, `SOAK_IRRIGATION_TOKEN`, `SOAK_IRRIGATION_PARAMS` | Irrigation dataset (required) |
 | `SOAK_SENSORS_ENDPOINT`, `SOAK_SENSORS_TOKEN`, `SOAK_SENSORS_PARAMS` | Soil and weather sensor dataset (required) |
 | `SOAK_YIELDS_ENDPOINT`, `SOAK_YIELDS_TOKEN`, `SOAK_YIELDS_PARAMS` | Crop yield dataset |
-| `SOAK_WEATHER_ENDPOINT`, `SOAK_WEATHER_TOKEN`, `SOAK_WEATHER_PARAMS` | Separate weather dataset (optional, not used in the live run) |
+| `SOAK_WEATHER_ENDPOINT`, `SOAK_WEATHER_TOKEN`, `SOAK_WEATHER_PARAMS` | Connector weather dataset (optional; the catalog offers none, so unset in the live run) |
+| `SOAK_PUBLIC_RAIN` | Public rain from Open-Meteo when a field's gauge has no reading. On by default; `0` turns it off |
 | `SOAK_PAGE_SIZE`, `SOAK_PAGING`, `SOAK_MAX_PAGES`, `SOAK_TIMEOUT_S` | Paging and timeouts |
 | `SOAK_RISE_POINTS`, `SOAK_RAIN_MM`, `SOAK_WINDOW_AFTER_H`, `SOAK_WINDOW_BEFORE_H`, `SOAK_STUCK_HOURS` | Verdict settings |
 | `SOAK_SENSOR_YEARS`, `SOAK_SEASON_FROM`, `SOAK_SEASON_TO` | Which seasons to read |
 | `SOAK_RAIN_DAILY_MEAN`, `SOAK_HOURLY_REFINE`, `SOAK_REFINE_WORKERS` | Rain scaling, hourly re-check on/off, its parallel requests |
 | `SOAK_FIELD_MAP` | Optional field-name overrides, JSON |
 | `SOAK_LANG` | Default language: `el`, `sl`, `ro` or `en` |
-| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Optional OpenAI-compatible model for rewording |
+| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Optional OpenAI-compatible model for Ask and rewording |
 | `LLM_FALLBACK_MODELS` | Optional. Other models on the main provider, tried in order when the main one is rate limited or fails |
 | `LLM_FALLBACK_BASE_URL`, `LLM_FALLBACK_API_KEY`, `LLM_FALLBACK_KEY_MODELS` | Optional second OpenAI-compatible provider and its models |
 | `LLM3_BASE_URL`, `LLM3_API_KEY`, `LLM3_MODELS` | Optional third provider, tried last |
