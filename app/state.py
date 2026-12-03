@@ -6,7 +6,7 @@ import time
 from collections import defaultdict
 from datetime import datetime, timedelta
 
-from . import connector, engine, normalize
+from . import connector, engine, normalize, weather
 from .config import Settings
 
 
@@ -38,6 +38,9 @@ class State:
         self.irrigation_raw: list = []
         self.labels: dict[str, dict] = {}
         self._readings: list = []
+        self.prefecture: dict[str, str] = {}   # field id -> prefecture name from the sensor API
+        self.no_prefecture: set[str] = set()   # fields the sensor API could not place in a prefecture
+        self.public_rain: dict[str, list] = {}  # prefecture key -> [(utc, mm), ...] (Open-Meteo)
 
     # ------------------------------------------------------------ loading
 
@@ -52,11 +55,16 @@ class State:
         fmap = self.s.field_map
         try:
             rows = {}
-            for src in (self.s.irrigation, self.s.yields, self.s.weather):
+            for src in (self.s.irrigation, self.s.yields):
                 data, rep = connector.fetch(src, self.s)
                 rows[src.key] = data
                 self.reports[src.key] = rep.public()
             rows["sensors"], self.reports["sensors"] = self._fetch_sensors()
+            if self.s.weather.configured:   # a weather dataset through the Connector, if one is ever given
+                rows["weather"], rep = connector.fetch(self.s.weather, self.s)
+                self.reports["weather"] = rep.public()
+            else:
+                self.public_rain, self.reports["weather"] = self._fetch_public_rain()
             missing = [k for k in ("irrigation", "sensors") if not getattr(self.s, k).configured]
             if missing:
                 self.status, self.error = "unconfigured", f"no Connector endpoint/token for: {', '.join(missing)}"
@@ -83,6 +91,7 @@ class State:
                       if r.kind == "rain" else r for r in rd]
             self._readings = rd
             self.compute(ws, ys, rd)
+            self._count_rain_sources()
             self.loaded_at = time.time()
             self.status = "ready"
             if self.s.hourly_refine:
@@ -114,15 +123,19 @@ class State:
             except Exception:
                 self.refine["errors"] += 1
                 return v
-            hourly, rain = [], 0.0
+            hourly, rain, gauge = [], 0.0, False
             for x in rows:
                 m = x.get("measurements") or {}
                 t = datetime.fromisoformat(str(x.get("timestamp")).replace("Z", "+00:00"))
                 if m.get("WATERMARK") is not None and 0 <= m["WATERMARK"] <= 250:
                     hourly.append((t, float(m["WATERMARK"])))
-                if m.get("RAINMM") and d0 - timedelta(days=1) <= t < d0 + timedelta(days=2):
+                if m.get("RAINMM") is not None and d0 - timedelta(days=1) <= t < d0 + timedelta(days=2):
+                    gauge = True
                     rain += float(m["RAINMM"])
-            nv = engine.rejudge_hourly(v, hourly, round(rain, 1) if rows else None, self.rules)
+            # the field's own gauge wins when it reported in this window; otherwise the daily
+            # verdict's rain (gauge or Open-Meteo, with its source) is kept
+            nv = engine.rejudge_hourly(v, hourly, round(rain, 1) if gauge else None, self.rules,
+                                       weather.FIELD_GAUGE if gauge else None)
             return nv
 
         try:
@@ -142,16 +155,77 @@ class State:
                 ov = engine.overview(self.verdicts, self.seasons)
                 ov.update({k: self.overview.get(k) for k in ("readings", "sensor_fields", "duplicates")})
                 self.overview = ov
+            self._count_rain_sources()
             self.refine["status"] = "done"
         except Exception as e:
             self.refine["status"] = f"error: {e}"
         finally:
             client.close()
 
+    def _fetch_public_rain(self) -> tuple[dict, dict]:
+        """Open-Meteo archive rain at each prefecture's capital (cached on disk). Never invents rain."""
+        base = {"dataset": "weather", "endpoint": weather.ARCHIVE_URL, "ok": False, "rows": 0, "pages": 0,
+                "total_reported": None, "seconds": 0.0, "truncated": False, "sample": [],
+                "source": "Open-Meteo Historical Weather API (ERA5 reanalysis), hourly precipitation at "
+                          "each prefecture's capital town; used only when the field's own rain gauge "
+                          "has no reading around a watering"}
+        if not self.s.public_rain:
+            return {}, dict(base, error="disabled (SOAK_PUBLIC_RAIN=0)", prefectures_covered=[],
+                            prefectures_missing=[], meta={})
+        names = set(self.prefecture.values())
+        try:
+            data, rep = weather.load_rain(names, timeout=self.s.timeout_s)
+        except Exception as e:  # report it; verdicts just fall back to the field gauge only
+            return {}, dict(base, error=f"{type(e).__name__}: {e}", prefectures_covered=[],
+                            prefectures_missing=sorted(names), meta={})
+        meta = rep.get("meta") or {}
+        covered = {k: weather.town(k) for k in data}
+        no_pref = len(self.no_prefecture - set(self.prefecture))
+        missing = sorted(set(meta.get("prefectures_failed", [])) | set(meta.get("prefectures_unmapped", [])))
+        if no_pref:
+            missing.append(f"{no_pref} fields with no prefecture from the sensor API")
+        rep.update(source=base["source"], prefectures_covered=[f"{k} ({t})" for k, t in sorted(covered.items())],
+                   prefectures_missing=missing,
+                   fields_with_prefecture=len(self.prefecture),
+                   fields_covered=sum(1 for p in self.prefecture.values()
+                                      if (c := weather.capital_for(p)) and c[0] in data))
+        return data, rep
+
+    def _count_rain_sources(self) -> None:
+        """How many judged waterings cite each rain source (shown in /api/status under weather)."""
+        rep = self.reports.get("weather")
+        if rep is None:
+            return
+        gauge = public = none = public_rain_verdicts = 0
+        for v in self.verdicts:
+            if v.verdict == "no_sensor":
+                continue
+            if v.rain_source == weather.FIELD_GAUGE:
+                gauge += 1
+            elif v.rain_source:
+                public += 1
+                if v.verdict == "not_needed" and v.reason == "rain":
+                    public_rain_verdicts += 1
+            else:
+                none += 1
+        rep["citations"] = {"field_rain_gauge": gauge, "open_meteo": public, "no_rain_data": none,
+                            "not_needed_because_of_public_rain": public_rain_verdicts}
+
     def _fetch_sensors(self):
         """One request range per season (all fields at once), daily means."""
         src = self.s.sensors
         all_rows: list = []
+        self.prefecture, self.no_prefecture = {}, set()
+
+        def grab(meta: dict) -> None:  # meta.sources[] = {field_id, prefecture: {slug, name}, ...}
+            for x in meta.get("sources") or []:
+                p = x.get("prefecture") if isinstance(x, dict) else None
+                name = (p.get("name") or p.get("slug")) if isinstance(p, dict) else p
+                if x.get("field_id") and name:
+                    self.prefecture[str(x["field_id"])] = str(name)
+                elif x.get("field_id"):
+                    self.no_prefecture.add(str(x["field_id"]))
+
         rep_total = {"dataset": "sensors", "endpoint": src.endpoint, "ok": src.configured, "rows": 0,
                      "pages": 0, "total_reported": 0, "seconds": 0.0, "error": "" if src.configured
                      else "not configured", "truncated": False, "sample": [], "meta": {}, "seasons": []}
@@ -161,7 +235,7 @@ class State:
         for y in range(a, b + 1):
             extra = {"start": f"{y}-{self.s.season_from}T00:00:00.000Z",
                      "end": f"{y}-{self.s.season_to}T00:00:00.000Z"}
-            data, rep = connector.fetch(src, self.s, extra=extra)
+            data, rep = connector.fetch(src, self.s, extra=extra, on_meta=grab)
             r = rep.public()
             rep_total["pages"] += r["pages"]
             rep_total["seconds"] += r["seconds"]
@@ -180,6 +254,7 @@ class State:
 
     def compute(self, ws, ys, readings) -> None:
         fields = engine.build_fields(readings, self.rules)
+        self._attach_public_rain(fields)
         verdicts = engine.judge_all(ws, fields, self.rules)
         checks = engine.sensor_checks(fields, self.rules)
         unlogged = engine.unlogged_rises(fields, ws, self.rules)
@@ -196,6 +271,21 @@ class State:
             self.overview["readings"] = len(readings)
             self.overview["sensor_fields"] = len([f for f, d in fields.items() if d.soil])
             self.overview["duplicates"] = len(self.dups)
+
+    def _attach_public_rain(self, fields: dict) -> None:
+        """Give every field its prefecture capital's Open-Meteo rain as the fallback source."""
+        if not self.public_rain:
+            return
+        series: dict[str, engine.Series] = {}
+        for f, fd in fields.items():
+            c = weather.capital_for(self.prefecture.get(f))
+            if not c or c[0] not in self.public_rain:
+                continue
+            if c[0] not in series:
+                series[c[0]] = engine.Series(self.public_rain[c[0]])
+            fd.public_rain = series[c[0]]
+            fd.public_rain_source = weather.source_label(c[0])
+            fd.public_rain_town = weather.town(c[0])
 
     # ------------------------------------------------------------ views
 
