@@ -7,6 +7,7 @@ not in the computed facts, and the template is used instead.
 from __future__ import annotations
 
 import json
+import time
 import re
 
 import httpx
@@ -34,46 +35,54 @@ T = {
     "en": {
         "reached_roots": "{F} {f}, {date}: the watering{vol} reached the roots. Soil at {depth} rose from {before}% to {peak}% (full point {full}%).",
         "already_full": "{F} {f}, {date}: the watering{vol} was not needed. Soil at {depth} was already at {before}%, above its full point of {full}%.",
-        "rain": "{F} {f}, {date}: the watering{vol} was not needed. {rain} mm of rain fell around that day.",
+        "rain": "{F} {f}, {date}: the watering{vol} was not needed. {rain} mm of rain fell around that day{src}.",
         "shallow": "{F} {f}, {date}: the watering{vol} stayed shallow. Only the top layer got wetter; soil at {depth} stayed near {before}%. Try watering longer and less often.",
         "too_deep": "{F} {f}, {date}: the watering{vol} went too deep. The deepest sensor rose to {deep_peak}%, above its full point of {deep_full}%, so some water drained past the roots.",
         "no_trace": "{F} {f}, {date}: the watering{vol} left no trace. Soil at {depth} stayed at {before}% to {peak}%. Check the valve, the pipe or the log.",
         "no_sensor": "{F} {f}, {date}: no soil readings around this watering, so it can't be judged.",
         "vol": " of {m3} m³",
         "suggest": " On this field, about {s} m³ has usually been enough to reach the roots.",
+        "rain_gauge": " (field rain gauge)",
+        "rain_public": " (Open-Meteo archive at {town}, prefecture capital)",
     },
     "el": {
         "reached_roots": "{F} {f}, {date}: το πότισμα{vol} έφτασε στις ρίζες. Η υγρασία στα {depth} ανέβηκε από {before}% σε {peak}% (σημείο κορεσμού {full}%).",
         "already_full": "{F} {f}, {date}: το πότισμα{vol} δεν χρειαζόταν. Το έδαφος στα {depth} ήταν ήδη στο {before}%, πάνω από το σημείο κορεσμού {full}%.",
-        "rain": "{F} {f}, {date}: το πότισμα{vol} δεν χρειαζόταν. Έπεσαν {rain} mm βροχής γύρω από εκείνη τη μέρα.",
+        "rain": "{F} {f}, {date}: το πότισμα{vol} δεν χρειαζόταν. Έπεσαν {rain} mm βροχής γύρω από εκείνη τη μέρα{src}.",
         "shallow": "{F} {f}, {date}: το πότισμα{vol} έμεινε στην επιφάνεια. Βράχηκε μόνο το πάνω στρώμα· στα {depth} η υγρασία έμεινε κοντά στο {before}%. Δοκιμάστε μεγαλύτερη διάρκεια, πιο αραιά.",
         "too_deep": "{F} {f}, {date}: το πότισμα{vol} πήγε πολύ βαθιά. Ο βαθύτερος αισθητήρας ανέβηκε στο {deep_peak}%, πάνω από το σημείο κορεσμού {deep_full}%, άρα νερό χάθηκε κάτω από τις ρίζες.",
         "no_trace": "{F} {f}, {date}: το πότισμα{vol} δεν άφησε ίχνος. Η υγρασία στα {depth} έμεινε από {before}% έως {peak}%. Ελέγξτε τη βάνα, τον σωλήνα ή την καταγραφή.",
         "no_sensor": "{F} {f}, {date}: δεν υπάρχουν μετρήσεις εδάφους γύρω από αυτό το πότισμα, οπότε δεν μπορεί να κριθεί.",
         "vol": " των {m3} m³",
         "suggest": " Σε αυτό το χωράφι, περίπου {s} m³ συνήθως αρκούν για να φτάσει το νερό στις ρίζες.",
+        "rain_gauge": " (βροχόμετρο του χωραφιού)",
+        "rain_public": " (αρχείο Open-Meteo, {town}, πρωτεύουσα νομού)",
     },
     "sl": {
         "reached_roots": "{F} {f}, {date}: zalivanje{vol} je doseglo korenine. Vlaga tal na {depth} se je dvignila s {before} % na {peak} % (polna točka {full} %).",
         "already_full": "{F} {f}, {date}: zalivanje{vol} ni bilo potrebno. Tla na {depth} so bila že pri {before} %, nad polno točko {full} %.",
-        "rain": "{F} {f}, {date}: zalivanje{vol} ni bilo potrebno. Okoli tistega dne je padlo {rain} mm dežja.",
+        "rain": "{F} {f}, {date}: zalivanje{vol} ni bilo potrebno. Okoli tistega dne je padlo {rain} mm dežja{src}.",
         "shallow": "{F} {f}, {date}: zalivanje{vol} je ostalo plitvo. Navlažila se je le zgornja plast; na {depth} je vlaga ostala okoli {before} %. Zalivajte dlje in redkeje.",
         "too_deep": "{F} {f}, {date}: zalivanje{vol} je odteklo pregloboko. Najgloblji senzor se je dvignil na {deep_peak} %, nad polno točko {deep_full} %, zato je del vode odtekel pod korenine.",
         "no_trace": "{F} {f}, {date}: zalivanje{vol} ni pustilo sledi. Vlaga na {depth} je ostala med {before} % in {peak} %. Preverite ventil, cev ali zapis.",
         "no_sensor": "{F} {f}, {date}: okoli tega zalivanja ni meritev tal, zato ga ni mogoče presoditi.",
         "vol": " ({m3} m³)",
         "suggest": " Na tej njivi je običajno zadostovalo približno {s} m³, da je voda dosegla korenine.",
+        "rain_gauge": " (dežemer na njivi)",
+        "rain_public": " (arhiv Open-Meteo, {town}, glavno mesto prefekture)",
     },
     "ro": {
         "reached_roots": "{F} {f}, {date}: udarea{vol} a ajuns la rădăcini. Umiditatea solului la {depth} a crescut de la {before}% la {peak}% (punct de saturație {full}%).",
         "already_full": "{F} {f}, {date}: udarea{vol} nu era necesară. Solul la {depth} era deja la {before}%, peste punctul de saturație de {full}%.",
-        "rain": "{F} {f}, {date}: udarea{vol} nu era necesară. În jurul acelei zile au căzut {rain} mm de ploaie.",
+        "rain": "{F} {f}, {date}: udarea{vol} nu era necesară. În jurul acelei zile au căzut {rain} mm de ploaie{src}.",
         "shallow": "{F} {f}, {date}: udarea{vol} a rămas la suprafață. S-a umezit doar stratul de sus; la {depth} umiditatea a rămas în jur de {before}%. Udați mai mult timp și mai rar.",
         "too_deep": "{F} {f}, {date}: udarea{vol} a trecut prea adânc. Senzorul cel mai adânc a urcat la {deep_peak}%, peste punctul de saturație de {deep_full}%, deci o parte din apă s-a pierdut sub rădăcini.",
         "no_trace": "{F} {f}, {date}: udarea{vol} nu a lăsat nicio urmă. Umiditatea la {depth} a rămas între {before}% și {peak}%. Verificați robinetul, conducta sau registrul.",
         "no_sensor": "{F} {f}, {date}: nu există măsurători ale solului în jurul acestei udări, deci nu poate fi evaluată.",
         "vol": " de {m3} m³",
         "suggest": " Pe această parcelă, aproximativ {s} m³ au ajuns de obicei la rădăcini.",
+        "rain_gauge": " (pluviometrul parcelei)",
+        "rain_public": " (arhiva Open-Meteo, {town}, capitala prefecturii)",
     },
 }
 
@@ -84,7 +93,7 @@ TT = {
     "en": {
         "tension_fell": "{F} {f}, {date}: the planned watering{vol} reached the roots. Soil tension fell from {before} to {peak} cbar (lower means wetter).",
         "already_wet": "{F} {f}, {date}: the planned watering{vol} was not needed. The soil was already wet: {before} cbar, at or below {full}.",
-        "rain": "{F} {f}, {date}: the planned watering{vol} was not needed. {rain} mm of rain fell around that day.",
+        "rain": "{F} {f}, {date}: the planned watering{vol} was not needed. {rain} mm of rain fell around that day{src}.",
         "no_drop": "{F} {f}, {date}: the planned watering{vol} left no sign in the soil. Tension stayed at {before} to {peak} cbar. Check whether it happened, the valve, or the sensor.",
         "sensor_at_limit": "{F} {f}, {date}: can't judge this watering{vol}. The soil sensor was stuck at its limit ({before} cbar), so it may have lost contact with the soil.",
         "none": "{F} {f}, {date}: no soil readings around this watering{vol}, so it can't be judged.",
@@ -92,7 +101,7 @@ TT = {
     "el": {
         "tension_fell": "{F} {f}, {date}: το προγραμματισμένο πότισμα{vol} έφτασε στις ρίζες. Η τάση του εδάφους έπεσε από {before} σε {peak} cbar (χαμηλότερη σημαίνει πιο υγρό).",
         "already_wet": "{F} {f}, {date}: το προγραμματισμένο πότισμα{vol} δεν χρειαζόταν. Το έδαφος ήταν ήδη υγρό: {before} cbar, κάτω από {full}.",
-        "rain": "{F} {f}, {date}: το προγραμματισμένο πότισμα{vol} δεν χρειαζόταν. Έπεσαν {rain} mm βροχής γύρω από εκείνη τη μέρα.",
+        "rain": "{F} {f}, {date}: το προγραμματισμένο πότισμα{vol} δεν χρειαζόταν. Έπεσαν {rain} mm βροχής γύρω από εκείνη τη μέρα{src}.",
         "no_drop": "{F} {f}, {date}: το προγραμματισμένο πότισμα{vol} δεν άφησε ίχνος στο έδαφος. Η τάση έμεινε από {before} έως {peak} cbar. Ελέγξτε αν έγινε, τη βάνα ή τον αισθητήρα.",
         "sensor_at_limit": "{F} {f}, {date}: το πότισμα{vol} δεν μπορεί να κριθεί. Ο αισθητήρας ήταν κολλημένος στο όριό του ({before} cbar), ίσως έχασε επαφή με το έδαφος.",
         "none": "{F} {f}, {date}: δεν υπάρχουν μετρήσεις εδάφους γύρω από αυτό το πότισμα{vol}, οπότε δεν μπορεί να κριθεί.",
@@ -100,7 +109,7 @@ TT = {
     "sl": {
         "tension_fell": "{F} {f}, {date}: načrtovano zalivanje{vol} je doseglo korenine. Napetost tal je padla s {before} na {peak} cbar (nižje pomeni bolj vlažno).",
         "already_wet": "{F} {f}, {date}: načrtovano zalivanje{vol} ni bilo potrebno. Tla so bila že vlažna: {before} cbar, pod {full}.",
-        "rain": "{F} {f}, {date}: načrtovano zalivanje{vol} ni bilo potrebno. Okoli tistega dne je padlo {rain} mm dežja.",
+        "rain": "{F} {f}, {date}: načrtovano zalivanje{vol} ni bilo potrebno. Okoli tistega dne je padlo {rain} mm dežja{src}.",
         "no_drop": "{F} {f}, {date}: načrtovano zalivanje{vol} v tleh ni pustilo sledi. Napetost je ostala med {before} in {peak} cbar. Preverite, ali je bilo izvedeno, ventil ali senzor.",
         "sensor_at_limit": "{F} {f}, {date}: zalivanja{vol} ni mogoče presoditi. Senzor je obstal na svoji meji ({before} cbar), morda je izgubil stik s tlemi.",
         "none": "{F} {f}, {date}: okoli tega zalivanja{vol} ni meritev tal, zato ga ni mogoče presoditi.",
@@ -108,7 +117,7 @@ TT = {
     "ro": {
         "tension_fell": "{F} {f}, {date}: udarea planificată{vol} a ajuns la rădăcini. Tensiunea solului a scăzut de la {before} la {peak} cbar (mai mic înseamnă mai umed).",
         "already_wet": "{F} {f}, {date}: udarea planificată{vol} nu era necesară. Solul era deja umed: {before} cbar, sub {full}.",
-        "rain": "{F} {f}, {date}: udarea planificată{vol} nu era necesară. În jurul acelei zile au căzut {rain} mm de ploaie.",
+        "rain": "{F} {f}, {date}: udarea planificată{vol} nu era necesară. În jurul acelei zile au căzut {rain} mm de ploaie{src}.",
         "no_drop": "{F} {f}, {date}: udarea planificată{vol} nu a lăsat nicio urmă în sol. Tensiunea a rămas între {before} și {peak} cbar. Verificați dacă a avut loc, robinetul sau senzorul.",
         "sensor_at_limit": "{F} {f}, {date}: udarea{vol} nu poate fi evaluată. Senzorul era blocat la limita sa ({before} cbar), poate și-a pierdut contactul cu solul.",
         "none": "{F} {f}, {date}: nu există măsurători ale solului în jurul acestei udări{vol}, deci nu poate fi evaluată.",
@@ -121,6 +130,19 @@ def fmt(x) -> str:
         return "?"
     x = float(x)
     return f"{x:.0f}" if abs(x - round(x)) < 1e-9 or abs(x) >= 100 else f"{x:.1f}"
+
+
+def rain_src(v: dict, lang: str) -> str:
+    """Where the rain figure came from, in the reader's language ('' when unknown)."""
+    t = T.get(lang, T["en"])
+    src = v.get("rain_source")
+    if not src:
+        return ""
+    if v.get("rain_town"):
+        return t["rain_public"].format(town=v["rain_town"])
+    if src == "field rain gauge":
+        return t["rain_gauge"]
+    return f" ({src})"
 
 
 def _facts(v: dict) -> dict:
@@ -148,7 +170,8 @@ def template(v: dict, lang: str) -> str:
     text = t[key].format(
         F=FIELD_WORD[lang], f=f["f"], date=f["date"], vol=vol, depth=f["depth"],
         before=fmt(f["before"]), peak=fmt(f["peak"]), full=fmt(f["full"]),
-        deep_peak=fmt(f["deep_peak"]), deep_full=fmt(f["deep_full"]), rain=fmt(f["rain"]))
+        deep_peak=fmt(f["deep_peak"]), deep_full=fmt(f["deep_full"]), rain=fmt(f["rain"]),
+        src=rain_src(v, lang))
     s, m3 = f["s"], f["m3"]
     if s and m3 and v["verdict"] in ("not_needed", "too_deep", "no_trace") and m3 > s * 1.15:
         text += t["suggest"].format(s=fmt(s))
@@ -162,7 +185,8 @@ def _tension(v: dict, lang: str) -> str:
     key = reason if reason in tt else ("none" if v["verdict"] == "no_sensor" else "no_drop")
     vol = t["vol"].format(m3=fmt(f["m3"])) if f["m3"] else ""
     text = tt[key].format(F=FIELD_WORD[lang], f=f["f"], date=f["date"], vol=vol, before=fmt(f["before"]),
-                          peak=fmt(f["peak"]), full=fmt(f["full"]), rain=fmt(f["rain"]))
+                          peak=fmt(f["peak"]), full=fmt(f["full"]), rain=fmt(f["rain"]),
+                          src=rain_src(v, lang))
     s, m3 = f["s"], f["m3"]
     if s and m3 and v["verdict"] in ("not_needed", "no_trace") and m3 > s * 1.15:
         text += t["suggest"].format(s=fmt(s))
@@ -223,17 +247,27 @@ SYSTEM = (
     "natural and plain. Keep the meaning exactly. Use only numbers that appear in the facts. "
     "Rain in the facts already fell; never call it a forecast. Soil tension in cbar: lower means "
     "wetter. The watering dates come from the irrigation plan. A farm field is 'Χωράφι' in Greek, "
-    "'njiva' in Slovenian, 'parcelă' in Romanian. One or two short sentences. No markdown."
+    "'njiva' in Slovenian, 'parcelă' in Romanian. One or two short sentences. No markdown. "
+    "If the sentence says where the rain was measured (field rain gauge or Open-Meteo archive), keep that source."
 )
 
 
 class Writer:
-    def __init__(self, base_url: str, api_key: str, model: str, timeout: float = 20.0):
+    def __init__(self, base_url: str, api_key: str, model: str, timeout: float = 20.0,
+                 fallback_models: list[str] | None = None, fallback_key: str = ""):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model = model
+        # tried in order when the main one is rate limited or fails: other models on the same key
+        # (Groq limits are per model), then the same models on a second key
+        routes = [(api_key, model)] + [(api_key, m) for m in (fallback_models or []) if m and m != model]
+        if fallback_key:
+            routes += [(fallback_key, m) for _, m in list(routes)]
+        self.routes = routes
+        self.used_model = ""
         self.timeout = timeout
         self.stats = {"calls": 0, "accepted": 0, "rejected": 0, "errors": 0}
+        self.last_error = ""
 
     @property
     def enabled(self) -> bool:
@@ -243,20 +277,41 @@ class Writer:
         if not self.enabled:
             return None
         self.stats["calls"] += 1
-        try:
-            r = httpx.post(
-                f"{self.base_url}/chat/completions",
-                headers={"Authorization": f"Bearer {self.api_key}"},
-                json={"model": self.model, "temperature": 0.2, "max_tokens": max_tokens,
-                      "messages": [{"role": "system", "content": system},
-                                   {"role": "user", "content": user}]},
-                timeout=self.timeout,
-            )
-            r.raise_for_status()
-            return (r.json()["choices"][0]["message"]["content"] or "").strip()
-        except (httpx.HTTPError, KeyError, IndexError, ValueError):
-            self.stats["errors"] += 1
-            return None
+        body = {"model": self.model, "temperature": 0.2, "max_tokens": max_tokens,
+                "messages": [{"role": "system", "content": system},
+                             {"role": "user", "content": user}]}
+        if "gpt-oss" in self.model:
+            # reasoning models spend max_tokens on thinking first; keep it short so text comes back
+            body["reasoning_effort"] = "low"
+            body["max_tokens"] = max_tokens + 600
+        for key, model in self.routes:
+            b = dict(body, model=model)
+            if "gpt-oss" not in model:
+                b.pop("reasoning_effort", None)
+                b["max_tokens"] = max_tokens
+            elif "reasoning_effort" not in b:
+                b["reasoning_effort"] = "low"
+                b["max_tokens"] = max_tokens + 600
+            try:
+                r = httpx.post(f"{self.base_url}/chat/completions",
+                               headers={"Authorization": f"Bearer {key}"},
+                               json=b, timeout=max(self.timeout, 45.0))
+                if r.status_code in (429, 500, 502, 503):
+                    self.last_error = f"{model}: HTTP {r.status_code}"
+                    continue
+                r.raise_for_status()
+                out = (r.json()["choices"][0]["message"].get("content") or "").strip()
+                if not out:
+                    self.last_error = f"{model}: empty reply"
+                    continue
+                self.last_error = ""
+                self.used_model = model
+                return out
+            except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
+                self.last_error = f"{model}: {type(e).__name__}: {str(e)[:120]}"
+                continue
+        self.stats["errors"] += 1
+        return None
 
     def sentence(self, v: dict, lang: str) -> dict:
         base = template(v, lang)
@@ -269,10 +324,10 @@ class Writer:
             "sentences. Use only numbers that appear in the facts. If the facts do not answer "
             "the question, say so plainly. Rain in the facts already fell. No markdown."
         )
-        user = f"Facts: {json.dumps(facts, default=str)[:14000]}\n\nQuestion: {question}"
+        user = f"Facts: {json.dumps(facts, default=str, separators=(',', ':'))}\n\nQuestion: {question}"
         out = self.chat(system, user, max_tokens=400)
         if not out:
-            return {"text": None, "source": "unavailable"}
+            return {"text": None, "source": "unavailable", "note": self.last_error or None}
         ok, bad = numbers_ok(out, facts)
         if not ok:
             self.stats["rejected"] += 1

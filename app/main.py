@@ -20,7 +20,9 @@ LANDING = STATIC / "landing"
 
 settings = config.load()
 state = State(settings)
-writer = words.Writer(settings.llm_base_url, settings.llm_api_key, settings.llm_model)
+writer = words.Writer(settings.llm_base_url, settings.llm_api_key, settings.llm_model,
+                      fallback_models=settings.llm_fallback_models,
+                      fallback_key=settings.llm_fallback_api_key)
 
 
 @asynccontextmanager
