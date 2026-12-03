@@ -28,7 +28,7 @@ planned watering  +  soil tension before and after  =  one verdict, in the farme
 
 ## ▶ Demo video
 
-[![Soak demo video](https://img.youtube.com/vi/ekzeizU0t3o/maxresdefault.jpg)](https://youtu.be/ekzeizU0t3o)
+[![Soak demo video](docs/demo-video-thumb.jpg)](https://youtu.be/ekzeizU0t3o)
 
 **[Watch the 4-minute demo on YouTube](https://youtu.be/ekzeizU0t3o)**: one watering with its evidence, the same answer in Greek, Slovenian and Romanian, rain with its source, the fix list, the next-season plan, Ask, and the live Connector data.
 
