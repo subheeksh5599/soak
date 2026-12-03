@@ -34,6 +34,8 @@ soakcomponent1:
     LLM_FALLBACK_MODELS: ""
     LLM_FALLBACK_BASE_URL: ""
     LLM_FALLBACK_KEY_MODELS: ""
+    LLM3_BASE_URL: ""
+    LLM3_MODELS: ""
   resourcesEnabled: true
   resources:
     requests:
@@ -76,3 +78,4 @@ secret:
     SOAK_WEATHER_TOKEN: ""
     LLM_API_KEY: ""
     LLM_FALLBACK_API_KEY: ""
+    LLM3_API_KEY: ""

@@ -24,7 +24,8 @@ writer = words.Writer(settings.llm_base_url, settings.llm_api_key, settings.llm_
                       fallback_models=settings.llm_fallback_models,
                       fallback_key=settings.llm_fallback_api_key,
                       fallback_base_url=settings.llm_fallback_base_url,
-                      fallback_key_models=settings.llm_fallback_key_models)
+                      fallback_key_models=settings.llm_fallback_key_models,
+                      extra=[(settings.llm3_base_url, settings.llm3_api_key, settings.llm3_models)])
 
 
 @asynccontextmanager

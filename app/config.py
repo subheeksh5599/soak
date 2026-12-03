@@ -62,6 +62,9 @@ class Settings:
     llm_fallback_api_key: str
     llm_fallback_base_url: str
     llm_fallback_key_models: list
+    llm3_base_url: str
+    llm3_api_key: str
+    llm3_models: list
     default_lang: str
     sensor_years: tuple[int, int]
     season_from: str
@@ -131,6 +134,9 @@ def load() -> Settings:
         llm_fallback_api_key=_env("LLM_FALLBACK_API_KEY"),
         llm_fallback_base_url=_env("LLM_FALLBACK_BASE_URL"),
         llm_fallback_key_models=[x.strip() for x in _env("LLM_FALLBACK_KEY_MODELS").split(",") if x.strip()],
+        llm3_base_url=_env("LLM3_BASE_URL"),
+        llm3_api_key=_env("LLM3_API_KEY"),
+        llm3_models=[x.strip() for x in _env("LLM3_MODELS").split(",") if x.strip()],
         default_lang=_env("SOAK_LANG", "el"),
         field_map=_params("SOAK_FIELD_MAP"),
         sensor_years=_years(_env("SOAK_SENSOR_YEARS", "2020-2025")),

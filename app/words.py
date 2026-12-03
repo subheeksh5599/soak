@@ -255,7 +255,8 @@ SYSTEM = (
 class Writer:
     def __init__(self, base_url: str, api_key: str, model: str, timeout: float = 20.0,
                  fallback_models: list[str] | None = None, fallback_key: str = "",
-                 fallback_base_url: str = "", fallback_key_models: list[str] | None = None):
+                 fallback_base_url: str = "", fallback_key_models: list[str] | None = None,
+                 extra: list[tuple[str, str, list[str]]] | None = None):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model = model
@@ -267,6 +268,9 @@ class Writer:
             fb = (fallback_base_url or base).rstrip("/")
             fms = fallback_key_models or [m for _, _, m in routes]
             routes += [(fb, fallback_key, m) for m in fms]
+        for xurl, xkey, xmodels in extra or []:
+            if xurl and xkey:
+                routes += [(xurl.rstrip("/"), xkey, m) for m in xmodels]
         self.routes = routes
         self.used_model = ""
         self.timeout = timeout

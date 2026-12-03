@@ -293,7 +293,8 @@ Environment variables (from `app/config.py`). Endpoints and tokens come from the
 | `SOAK_LANG` | Default language: `el`, `sl`, `ro` or `en` |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Optional OpenAI-compatible model for rewording |
 | `LLM_FALLBACK_MODELS` | Optional. Other models on the main provider, tried in order when the main one is rate limited or fails |
-| `LLM_FALLBACK_BASE_URL`, `LLM_FALLBACK_API_KEY`, `LLM_FALLBACK_KEY_MODELS` | Optional second OpenAI-compatible provider and its models, tried last |
+| `LLM_FALLBACK_BASE_URL`, `LLM_FALLBACK_API_KEY`, `LLM_FALLBACK_KEY_MODELS` | Optional second OpenAI-compatible provider and its models |
+| `LLM3_BASE_URL`, `LLM3_API_KEY`, `LLM3_MODELS` | Optional third provider, tried last |
 
 ## Deploy with Helm
 
