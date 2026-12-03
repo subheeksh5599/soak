@@ -4,6 +4,7 @@
 
 ### Did the planned watering reach the roots? One plain answer per watering, from the soil sensor's own readings.
 
+[![Live demo](https://img.shields.io/badge/live-soak--psi.vercel.app-000?logo=vercel&logoColor=white)](https://soak-psi.vercel.app)
 [![CI](https://github.com/subheeksh5599/soak/actions/workflows/ci.yml/badge.svg)](https://github.com/subheeksh5599/soak/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](#tech-stack)
@@ -22,6 +23,8 @@ Soak is an agent that reads three Greek precision-agriculture pilot datasets thr
 planned watering  +  soil tension before and after  =  one verdict, in the farmer's language
 ```
 
+**Live:** [soak-psi.vercel.app](https://soak-psi.vercel.app) (landing) · [dashboard](https://soak-psi.vercel.app/dashboard/). The pages are served by Vercel; `/api` is proxied to the same Docker image running on a server, which reads the pilot data live through the DS2 Connector. After a restart it needs about 2 minutes to load before the dashboard fills.
+
 <!-- demo video link here -->
 
 ## Live status
@@ -30,6 +33,7 @@ Read from the running server's own API (`/api/status`, `/api/overview?lang=en`),
 
 | Surface | Status | The evidence |
 |---|---|---|
+| Public deployment | Live | [soak-psi.vercel.app](https://soak-psi.vercel.app): static pages on Vercel, API proxied to the `soak:1.0.0` container |
 | Irrigation plan via the Connector | Live | 1,584 records, 2 pages, `total_reported` 1,584 |
 | Soil and weather sensors via the Connector | Live | 124,972 daily rows over 27 pages, one request range per season 2020–2025 |
 | Crop yields via the Connector | Live | 1,584 records |
