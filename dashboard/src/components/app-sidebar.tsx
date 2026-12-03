@@ -13,13 +13,14 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar"
 import { href, type Route } from "@/lib/router"
+import { useT } from "@/lib/i18n"
 
-const NAV: { page: Route["page"]; label: string; icon: typeof LayoutDashboard }[] = [
-  { page: "overview", label: "Overview", icon: LayoutDashboard },
-  { page: "fields", label: "Fields & waterings", icon: Droplets },
-  { page: "seasons", label: "Season card", icon: Sprout },
-  { page: "ask", label: "Ask", icon: MessageSquare },
-  { page: "data", label: "Data & checks", icon: Database },
+const NAV: { page: Route["page"]; icon: typeof LayoutDashboard }[] = [
+  { page: "overview", icon: LayoutDashboard },
+  { page: "fields", icon: Droplets },
+  { page: "seasons", icon: Sprout },
+  { page: "ask", icon: MessageSquare },
+  { page: "data", icon: Database },
 ]
 
 export function Logo({ className = "size-7" }: { className?: string }) {
@@ -33,16 +34,17 @@ export function Logo({ className = "size-7" }: { className?: string }) {
 }
 
 export function AppSidebar({ route }: { route: Route }) {
+  const { t } = useT()
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" render={<a href="/" aria-label="Soak home page" />}>
-              <Logo />
-              <div className="grid flex-1 text-left leading-tight">
+            <SidebarMenuButton size="lg" render={<a href="/" aria-label={t("nav.home")} />}>
+              <Logo className="size-7 shrink-0" />
+              <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                 <span className="truncate font-semibold">Soak</span>
-                <span className="truncate text-xs text-muted-foreground">Did the watering work?</span>
+                <span className="truncate text-xs text-muted-foreground">{t("nav.tagline")}</span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -50,18 +52,18 @@ export function AppSidebar({ route }: { route: Route }) {
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Greek pilot · DS2</SidebarGroupLabel>
+          <SidebarGroupLabel>{t("nav.group")}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {NAV.map((n) => (
                 <SidebarMenuItem key={n.page}>
                   <SidebarMenuButton
                     isActive={route.page === n.page}
-                    tooltip={n.label}
+                    tooltip={t(`nav.${n.page}`)}
                     render={<a href={href({ page: n.page } as Route)} />}
                   >
                     <n.icon />
-                    <span>{n.label}</span>
+                    <span>{t(`nav.${n.page}`)}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -72,9 +74,9 @@ export function AppSidebar({ route }: { route: Route }) {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Back to site" render={<a href="/" />}>
+            <SidebarMenuButton tooltip={t("nav.back")} render={<a href="/" />}>
               <ArrowLeft />
-              <span>Back to site</span>
+              <span>{t("nav.back")}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
