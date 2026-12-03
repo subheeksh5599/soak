@@ -278,6 +278,9 @@ app/
   static/        built landing page and dashboard
 dashboard/       React source for /dashboard/ (builds into app/static/dashboard)
 landing/         art for the landing page
+chart/soak/      Helm chart for the DS2 Marketplace
+tests/           121 unit tests (pytest)
+Dockerfile       linux/amd64 image, non-root
 ```
 
 ## Run it locally
