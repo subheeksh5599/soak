@@ -34,6 +34,7 @@ class Rules:
     dry_cbar: float = 30.0        # usual "time to water" level for most soils
     drop_cbar: float = 3.0        # tension must fall at least this much ...
     drop_frac: float = 0.2        # ... and by this share of the reading before
+    at_limit_count: int = 7       # this many root-zone days at max_cbar flags the sensor as pinned
 
     def public(self) -> dict:
         return {
@@ -381,7 +382,7 @@ def sensor_checks(fields: dict[str, FieldData], rules: Rules) -> list[dict]:
                             "to": s.t[b].astimezone(ATHENS).isoformat(timespec="minutes")})
             if d == "root zone":
                 pinned = sum(1 for v in s.v if v >= rules.max_cbar)
-                if pinned >= 7:
+                if pinned >= rules.at_limit_count:
                     out.append({"field": f, "depth": d, "kind": "at_limit", "count": pinned,
                                 "share": _r(pinned / len(s.v) * 100, 0)})
             gaps = [(s.t[i] - s.t[i - 1]).total_seconds() / 3600 for i in range(1, len(s.t))]

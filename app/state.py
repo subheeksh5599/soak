@@ -16,7 +16,10 @@ class State:
         self.rules = engine.Rules(
             rise_points=settings.rise_points, rain_mm=settings.rain_mm,
             window_after_h=settings.window_after_h, window_before_h=settings.window_before_h,
-            stuck_hours=settings.stuck_hours)
+            stuck_hours=settings.stuck_hours,
+            wet_cbar=settings.wet_cbar, dry_cbar=settings.dry_cbar, drop_cbar=settings.drop_cbar,
+            drop_frac=settings.drop_frac, max_cbar=settings.max_cbar,
+            at_limit_count=settings.at_limit_count)
         self.lock = threading.Lock()
         self.status = "idle"
         self.error = ""

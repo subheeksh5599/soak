@@ -54,6 +54,13 @@ class Settings:
     window_after_h: float
     window_before_h: float
     stuck_hours: float
+    # Watermark tension thresholds (cbar, lower = wetter)
+    wet_cbar: float
+    dry_cbar: float
+    drop_cbar: float
+    drop_frac: float
+    max_cbar: float
+    at_limit_count: int
     # language model (optional; templates are used when absent)
     llm_base_url: str
     llm_api_key: str
@@ -127,6 +134,12 @@ def load() -> Settings:
         window_after_h=_float("SOAK_WINDOW_AFTER_H", 48.0),
         window_before_h=_float("SOAK_WINDOW_BEFORE_H", 24.0),
         stuck_hours=_float("SOAK_STUCK_HOURS", 12.0),
+        wet_cbar=_float("SOAK_WET_CBAR", 10.0),
+        dry_cbar=_float("SOAK_DRY_CBAR", 30.0),
+        drop_cbar=_float("SOAK_DROP_CBAR", 3.0),
+        drop_frac=_float("SOAK_DROP_FRAC", 0.2),
+        max_cbar=_float("SOAK_MAX_CBAR", 199.0),
+        at_limit_count=_int("SOAK_AT_LIMIT_COUNT", 7),
         llm_base_url=_env("LLM_BASE_URL"),
         llm_api_key=_env("LLM_API_KEY"),
         llm_model=_env("LLM_MODEL"),

@@ -377,3 +377,48 @@ def test_build_fields_splits_kinds_and_drops_bad_tension():
     fields = engine.build_fields(rs, Rules())
     assert len(fields["F1"].tension) == 1 and fields["F1"].rain.v == [2.0]
     assert 30.0 in fields["F2"].soil and fields["F2"].tension is None
+
+
+# ---------------------------------------------------------------- configurable thresholds
+
+
+def test_changed_wet_threshold_changes_verdict():
+    fd = tension_field(15, [14, 14, 15])
+    assert judge_t(fd).verdict == "no_trace"
+    assert judge_t(fd, Rules(wet_cbar=15.0)).reason == "already_wet"
+
+
+def test_changed_drop_thresholds_change_verdict():
+    fd = tension_field(40, [39, 37, 39])  # falls 3 cbar, below 20% of 40
+    assert judge_t(fd).verdict == "no_trace"
+    assert judge_t(fd, Rules(drop_frac=0.05)).verdict == "reached_roots"
+    fd = tension_field(40, [38, 25, 30])  # falls 15 cbar
+    assert judge_t(fd, Rules(drop_cbar=20.0)).verdict == "no_trace"
+
+
+def test_changed_max_threshold_changes_verdict():
+    fd = tension_field(150, [150, 150, 150])
+    assert judge_t(fd).verdict == "no_trace"
+    assert judge_t(fd, Rules(max_cbar=150.0)).reason == "sensor_at_limit"
+
+
+def test_changed_at_limit_count_changes_check():
+    pts = [(DAY0 + timedelta(days=i), 199.0) for i in range(5)]
+    fields = {"F1": FieldData(tension=Series(pts))}
+    assert "at_limit" not in {c["kind"] for c in engine.sensor_checks(fields, Rules())}
+    assert "at_limit" in {c["kind"] for c in engine.sensor_checks(fields, Rules(at_limit_count=5))}
+
+
+def test_threshold_env_vars_reach_rules(monkeypatch):
+    from app import config
+    from app.state import State
+    defaults = State(config.load()).rules
+    assert (defaults.wet_cbar, defaults.dry_cbar, defaults.drop_cbar, defaults.drop_frac,
+            defaults.max_cbar, defaults.at_limit_count) == (10.0, 30.0, 3.0, 0.2, 199.0, 7)
+    for k, v in {"SOAK_WET_CBAR": "12", "SOAK_DRY_CBAR": "40", "SOAK_DROP_CBAR": "5",
+                 "SOAK_DROP_FRAC": "0.1", "SOAK_MAX_CBAR": "180", "SOAK_AT_LIMIT_COUNT": "3"}.items():
+        monkeypatch.setenv(k, v)
+    r = State(config.load()).rules
+    assert (r.wet_cbar, r.dry_cbar, r.drop_cbar, r.drop_frac, r.max_cbar, r.at_limit_count) == \
+        (12.0, 40.0, 5.0, 0.1, 180.0, 3)
+    assert judge_t(tension_field(12, [12, 12, 12]), r).reason == "already_wet"

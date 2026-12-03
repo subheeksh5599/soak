@@ -67,7 +67,10 @@ def status():
         "configured": {**{s.key: s.configured for s in
                           (settings.irrigation, settings.sensors, settings.yields, settings.weather)},
                        "weather": settings.weather.configured or settings.public_rain},
-        "rules": state.rules.public(),
+        "rules": {**state.rules.public(), "tension": {
+            "SOAK_WET_CBAR": state.rules.wet_cbar, "SOAK_DRY_CBAR": state.rules.dry_cbar,
+            "SOAK_DROP_CBAR": state.rules.drop_cbar, "SOAK_DROP_FRAC": state.rules.drop_frac,
+            "SOAK_MAX_CBAR": state.rules.max_cbar, "SOAK_AT_LIMIT_COUNT": state.rules.at_limit_count}},
         "refine": state.refine,
         "writer": {"enabled": writer.enabled, "model": settings.llm_model if writer.enabled else None,
                    "fallbacks": [r[2] for r in writer.routes[1:]],
