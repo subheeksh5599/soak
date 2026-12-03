@@ -254,15 +254,19 @@ SYSTEM = (
 
 class Writer:
     def __init__(self, base_url: str, api_key: str, model: str, timeout: float = 20.0,
-                 fallback_models: list[str] | None = None, fallback_key: str = ""):
+                 fallback_models: list[str] | None = None, fallback_key: str = "",
+                 fallback_base_url: str = "", fallback_key_models: list[str] | None = None):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model = model
         # tried in order when the main one is rate limited or fails: other models on the same key
         # (Groq limits are per model), then the same models on a second key
-        routes = [(api_key, model)] + [(api_key, m) for m in (fallback_models or []) if m and m != model]
+        base = self.base_url
+        routes = [(base, api_key, model)] + [(base, api_key, m) for m in (fallback_models or []) if m and m != model]
         if fallback_key:
-            routes += [(fallback_key, m) for _, m in list(routes)]
+            fb = (fallback_base_url or base).rstrip("/")
+            fms = fallback_key_models or [m for _, _, m in routes]
+            routes += [(fb, fallback_key, m) for m in fms]
         self.routes = routes
         self.used_model = ""
         self.timeout = timeout
@@ -284,23 +288,34 @@ class Writer:
             # reasoning models spend max_tokens on thinking first; keep it short so text comes back
             body["reasoning_effort"] = "low"
             body["max_tokens"] = max_tokens + 600
-        for key, model in self.routes:
+        errs: list[str] = []
+        for url, key, model in self.routes:
             b = dict(body, model=model)
-            if "gpt-oss" not in model:
+            if url != self.base_url:
+                b.pop("reasoning_effort", None)
+                b.pop("reasoning_format", None)
+                b["max_tokens"] = max_tokens + 600
+            elif "gpt-oss" not in model and "qwen3" not in model:
                 b.pop("reasoning_effort", None)
                 b["max_tokens"] = max_tokens
+            elif "qwen3" in model:
+                b.pop("reasoning_effort", None)
+                b["reasoning_format"] = "hidden"
+                b["max_tokens"] = max_tokens + 600
             elif "reasoning_effort" not in b:
                 b["reasoning_effort"] = "low"
                 b["max_tokens"] = max_tokens + 600
             try:
-                r = httpx.post(f"{self.base_url}/chat/completions",
+                r = httpx.post(f"{url}/chat/completions",
                                headers={"Authorization": f"Bearer {key}"},
                                json=b, timeout=max(self.timeout, 45.0))
-                if r.status_code in (429, 500, 502, 503):
-                    self.last_error = f"{model}: HTTP {r.status_code}"
+                if r.status_code in (400, 404, 413, 429, 500, 502, 503):
+                    errs.append(f"{model}: HTTP {r.status_code}")
+                    self.last_error = "; ".join(errs)
                     continue
                 r.raise_for_status()
-                out = (r.json()["choices"][0]["message"].get("content") or "").strip()
+                out = (r.json()["choices"][0]["message"].get("content") or "")
+                out = re.sub(r"<think>.*?</think>", "", out, flags=re.S).strip()
                 if not out:
                     self.last_error = f"{model}: empty reply"
                     continue
@@ -308,7 +323,8 @@ class Writer:
                 self.used_model = model
                 return out
             except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
-                self.last_error = f"{model}: {type(e).__name__}: {str(e)[:120]}"
+                errs.append(f"{model}: {type(e).__name__}")
+                self.last_error = "; ".join(errs)
                 continue
         self.stats["errors"] += 1
         return None

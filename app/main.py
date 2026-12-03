@@ -22,7 +22,9 @@ settings = config.load()
 state = State(settings)
 writer = words.Writer(settings.llm_base_url, settings.llm_api_key, settings.llm_model,
                       fallback_models=settings.llm_fallback_models,
-                      fallback_key=settings.llm_fallback_api_key)
+                      fallback_key=settings.llm_fallback_api_key,
+                      fallback_base_url=settings.llm_fallback_base_url,
+                      fallback_key_models=settings.llm_fallback_key_models)
 
 
 @asynccontextmanager
@@ -67,6 +69,7 @@ def status():
         "rules": state.rules.public(),
         "refine": state.refine,
         "writer": {"enabled": writer.enabled, "model": settings.llm_model if writer.enabled else None,
+                   "fallbacks": [r[2] for r in writer.routes[1:]],
                    **writer.stats},
         "languages": words.LANGS,
     }
@@ -193,8 +196,19 @@ def _ask_facts(question: str, field: str | None) -> dict:
         c = crops.setdefault(r["crop"] or "unknown", {"judged": 0, "reached_roots": 0, "no_trace": 0, "not_needed": 0})
         for k in c:
             c[k] += r.get(k, 0)
+    by_year: dict[int, dict] = {}
+    for v in state.verdicts:
+        if v.verdict == "no_sensor":
+            continue
+        y = by_year.setdefault(v.year, {"judged": 0, "not_needed_because_of_rain": 0,
+                                        "not_needed_soil_already_wet": 0})
+        y["judged"] += 1
+        y[v.verdict] = y.get(v.verdict, 0) + 1
+        if v.verdict == "not_needed":
+            y["not_needed_because_of_rain" if v.reason == "rain" else "not_needed_soil_already_wet"] += 1
     facts = {
         "overview": ov,
+        "by_year": dict(sorted(by_year.items())),
         "verdict_meaning": {k: words.LABEL[k]["en"] for k in engine.VERDICTS},
         "by_crop": crops,
         "field_years_most_no_sign": rows[:25],

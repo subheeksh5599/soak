@@ -32,6 +32,8 @@ soakcomponent1:
     LLM_BASE_URL: ""
     LLM_MODEL: ""
     LLM_FALLBACK_MODELS: ""
+    LLM_FALLBACK_BASE_URL: ""
+    LLM_FALLBACK_KEY_MODELS: ""
   resourcesEnabled: true
   resources:
     requests:
