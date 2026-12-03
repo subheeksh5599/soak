@@ -367,6 +367,9 @@ function WateringCard({ id }: { id: string }) {
           )}
           <p className="mt-2 text-xs text-muted-foreground">
             {t("w.rain", { rain: d.rain_mm === null ? t("w.noRain") : `${fmt(d.rain_mm, 1)} mm` })}
+            {d.rain_mm !== null && d.rain_source
+              ? d.rain_town ? t("w.rainPublic", { town: d.rain_town }) : t("w.rainGauge")
+              : ""}
             {d.suggestion_m3 ? t("w.suggest", { m3: fmt(d.suggestion_m3) }) : ""}
           </p>
         </div>

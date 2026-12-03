@@ -74,6 +74,8 @@ export interface Verdict {
   root_depth: string | null
   evidence: Evidence[]
   rain_mm: number | null
+  rain_source?: string | null
+  rain_town?: string | null
   ref: string
   suggestion_m3: number | null
   resolution?: "daily" | "hourly"
