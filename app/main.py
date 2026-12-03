@@ -205,6 +205,17 @@ def _ask_facts(question: str, field: str | None) -> dict:
         if v.verdict == "no_trace" and v.m3:
             a["m3_no_sign"] = round(a["m3_no_sign"] + v.m3)
     rows = sorted(per.values(), key=lambda r: (-r.get("no_trace", 0), -r["judged"]))
+    agg: dict[str, dict] = {}
+    for r in per.values():
+        g = agg.setdefault(r["field"], {"field": r["field"], "crop": r["crop"], "no_sign_in_soil": 0,
+                                        "judged": 0, "years": []})
+        g["no_sign_in_soil"] += r.get("no_trace", 0)
+        g["judged"] += r["judged"]
+        g["years"].append(r["year"])
+    fields_ns = sorted((g for g in agg.values() if g["no_sign_in_soil"]),
+                       key=lambda g: (-g["no_sign_in_soil"], -g["judged"]))
+    for g in fields_ns:
+        g["years"] = sorted(g["years"])
     ov = {k: state.overview.get(k) for k in ("waterings_logged", "waterings_judged", "fields_judged",
                                               "years", "counts", "m3_no_sign_or_not_needed", "m3_no_sign", "worst")}
     buds = [dict(field=lab.get(x["field"], {}).get("label", x["field"]), year=x.get("year"),
@@ -233,7 +244,9 @@ def _ask_facts(question: str, field: str | None) -> dict:
         "by_year": dict(sorted(by_year.items())),
         "verdict_meaning": {k: words.LABEL[k]["en"] for k in engine.VERDICTS},
         "by_crop": crops,
-        "field_years_most_no_sign": rows[:25],
+        "field_years_most_no_sign": [{("no_sign_in_soil" if k == "no_trace" else k): v for k, v in r.items()}
+                                     for r in rows[:25]],
+        "fields_most_no_sign_all_years": fields_ns[:10],
         "seasons_most_over_need": buds[:12],
         "units": {"stremma": "1,000 m2", "m3_per_mm_per_stremma": 1},
     }

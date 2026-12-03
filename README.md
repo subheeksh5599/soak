@@ -32,6 +32,28 @@ planned watering  +  soil tension before and after  =  one verdict, in the farme
 
 **[Watch the 4-minute demo on YouTube](https://youtu.be/ekzeizU0t3o)**: one watering with its evidence, the same answer in Greek, Slovenian and Romanian, rain with its source, the fix list, the next-season plan, Ask, and the live Connector data.
 
+## For judges: try it in 5 minutes
+
+Open **https://soak-psi.vercel.app** and click **Open dashboard**. Nothing to install, no login. Everything below is live data read through the DS2 Connector.
+
+| # | Do this | You should see |
+|---|---|---|
+| 1 | **Overview** | 7,260 planned waterings; 2,259 judged against a soil sensor; 690 reached the roots, 457 not needed, 1,112 no sign in the soil; the line explaining the 5,001 not judged |
+| 2 | **Fields & waterings** → type `O1.2` → year **2023** → watering **2023-07-05** | A plain sentence, soil tension 19 → 0.3 cbar, the chart, and the rain with its source |
+| 3 | Language menu (top right) → **Ελληνικά**, **Slovenščina**, **Română** | The same verdict and the same numbers in each language |
+| 4 | **Overview** → **Fix list** → click **A57.1 · 2021** → any *No trace* watering | What to check first: the watering and the valve, or the sensor |
+| 5 | **Season card** → **2023** → click **O1.2** → green **NEXT SEASON** block | Next season's plan: about 13,409 m³ instead of 17,565, the dates to check, when to skip watering |
+| 6 | **Ask** → click an example, or type your own question in any of the four languages | An answer built only from computed facts; field names are links |
+| 7 | **Data & checks** | Each Greek dataset, its record count and status, and every rule and threshold Soak uses |
+
+**Questions to try in Ask:** "Which seasons got far more water than the crop needed?" · "Which field had the most waterings that left no sign in the soil?" · "How many waterings were not needed because of rain in 2023?" · "Ποια καλλιέργεια είχε τα περισσότερα ποτίσματα που έφτασαν στις ρίζες;" Ask a question the data can't answer (for example the weather tomorrow) and it says so instead of guessing.
+
+**The same numbers as JSON:** [`/api/status`](https://soak-psi.vercel.app/api/status) · [`/api/overview?lang=el`](https://soak-psi.vercel.app/api/overview?lang=el) · [`/api/seasons`](https://soak-psi.vercel.app/api/seasons) · [`/api/field/5eda5e3463972c362fbc4e36/advice?year=2023&lang=ro`](https://soak-psi.vercel.app/api/field/5eda5e3463972c362fbc4e36/advice?year=2023&lang=ro)
+
+**On the DS2 cluster (Marketplace asset `soak` v1.0.1):** set the three Greek dataset tokens (and optionally the model key) in the chart's `secret.data`; they were sent to the organisers by email. The app is then at `https://soakcomponent1.hackathon.ds2.icelab.cloud`; check `/api/status` says `ready`. Without the tokens it starts but shows "no data" instead of making numbers up. Full steps are in [Deploy with Helm](#deploy-with-helm).
+
+**If something looks off:** right after a restart the header says "Reading the data" for about a minute, then the hourly re-check runs for a few more. If the model is busy (free tier), sentences fall back to the checked templates and Ask says it is unavailable; the verdicts and numbers don't change.
+
 ## Live status
 
 Read from the running server's own API (`/api/status`, `/api/overview?lang=en`), data loaded at 2026-12-03 11:30 UTC.
@@ -60,6 +82,7 @@ An irrigation plan says a field got 915 m³ on 22 July. The soil sensor on that 
 ## Table of contents
 
 - [Demo video](#-demo-video)
+- [For judges: try it in 5 minutes](#for-judges-try-it-in-5-minutes)
 - [Live status](#live-status)
 - [The 20-second pitch](#the-20-second-pitch)
 - [See it in one command](#-see-it-in-one-command)
