@@ -5,6 +5,7 @@ time, volume and measurement columns by name, and can be overridden with SOAK_FI
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
@@ -87,14 +88,15 @@ def to_float(v) -> float | None:
     if v is None or isinstance(v, bool):
         return None
     if isinstance(v, (int, float)):
-        return float(v)
+        return float(v) if math.isfinite(v) else None
     s = str(v).strip().replace("\u202f", "").replace(" ", "")
     if s.count(",") == 1 and "." not in s:
         s = s.replace(",", ".")
     try:
-        return float(s)
+        x = float(s)
     except ValueError:
         return None
+    return x if math.isfinite(x) else None   # "nan" / "inf" strings are not readings
 
 
 def to_time(v) -> tuple[datetime | None, bool]:
@@ -148,7 +150,8 @@ def classify(name: str) -> tuple[str | None, float | None]:
     if kind != "soil":
         return kind, None
     depth = None
-    for num, unit in DEPTH_RE.findall(n.replace("_", " ")):
+    # depth from the raw name: norm_key turns "0.3 m" into "0_3_m", which would read as 3 m
+    for num, unit in DEPTH_RE.findall(re.sub(r"[_\s]+", " ", str(name).lower())):
         val = float(num)
         if unit == "mm":
             val /= 10.0
